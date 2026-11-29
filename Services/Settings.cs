@@ -97,6 +97,8 @@ public sealed class Settings
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
     public List<string> HiddenTabs { get; set; } = [];
+    /// <summary>After the PC is unlocked, the island sums up the notifications that came while it was locked.</summary>
+    public bool WhileAwaySummary { get; set; } = true;
     /// <summary>How round the corners are, 0 (nearly square) … 100 (a pill).</summary>
     public int Roundness { get; set; } = 100;
     /// <summary>How solid the folded island is while the cursor is away, 30 … 100 percent.</summary>

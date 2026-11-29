@@ -1,4 +1,8 @@
 {
+ "Пока вас не было": "While you were away",
+ "Уведомлений: {0}": "Notifications: {0}",
+ "После разблокировки — что пропущено": "After unlocking — what you missed",
+ "На экране блокировки Windows программы показывать ничего не могут, поэтому остров рассказывает потом: сообщения, звонки и другие уведомления, пришедшие, пока ПК был заблокирован.": "Programs can't show anything on the Windows lock screen, so the island tells you afterwards: messages, calls and other notifications that came while the PC was locked.",
  "Телефон по Wi-Fi: нажмите, чтобы скопировать адрес": "Phone over Wi-Fi: click to copy the address",
  "{0} ч назад": "{0} h ago",
  "{0} мин назад": "{0} min ago",

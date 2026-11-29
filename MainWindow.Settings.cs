@@ -227,6 +227,7 @@ public partial class MainWindow
         HomeWeatherChip.IsChecked = _settings.HomeWeather;
         HomeAppsChip.IsChecked = _settings.HomeApps;
         HoverSwitch.IsChecked = _settings.ExpandOnHover;
+        WhileAwaySwitch.IsChecked = _settings.WhileAwaySummary;
         YieldSwitch.IsChecked = _settings.YieldToCursor;
         PlacePerAppSwitch.IsChecked = _settings.PlacePerApp;
         FullscreenSwitch.IsChecked = _settings.HideInFullscreen;
@@ -311,6 +312,7 @@ public partial class MainWindow
         if (sender == FullscreenSwitch && FullscreenSwitch.IsChecked == true) GameStatsSwitch.IsChecked = false;
         if (sender == GameStatsSwitch && GameStatsSwitch.IsChecked == true) FullscreenSwitch.IsChecked = false;
         _settings.ExpandOnHover = HoverSwitch.IsChecked == true;
+        _settings.WhileAwaySummary = WhileAwaySwitch.IsChecked == true;
         _settings.YieldToCursor = YieldSwitch.IsChecked == true;
         if (_settings.PlacePerApp != (PlacePerAppSwitch.IsChecked == true))
         {

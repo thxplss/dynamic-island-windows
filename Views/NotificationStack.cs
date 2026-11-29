@@ -88,6 +88,8 @@ public sealed class NotificationStack : StackPanel
     public event Action<Item>? Dismissed;
 
     public int Count => _cards.Count(c => !c.Leaving);
+    /// <summary>The notifications on the stack now, newest first.</summary>
+    public IEnumerable<Item> Items => _cards.Where(c => !c.Leaving).Select(c => c.Item);
     public bool Expanded => (_hovered || _pinned) && Count > 1;
 
     public NotificationStack()

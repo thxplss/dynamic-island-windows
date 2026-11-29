@@ -1,4 +1,8 @@
 {
+ "Пока вас не было": "Während Sie weg waren",
+ "Уведомлений: {0}": "Benachrichtigungen: {0}",
+ "После разблокировки — что пропущено": "Nach dem Entsperren — was Sie verpasst haben",
+ "На экране блокировки Windows программы показывать ничего не могут, поэтому остров рассказывает потом: сообщения, звонки и другие уведомления, пришедшие, пока ПК был заблокирован.": "Auf dem Windows-Sperrbildschirm können Programme nichts anzeigen, daher erzählt die Insel es danach: Nachrichten, Anrufe und andere Benachrichtigungen, die kamen, während der PC gesperrt war.",
  "Телефон по Wi-Fi: нажмите, чтобы скопировать адрес": "Telefon über WLAN: klicken, um die Adresse zu kopieren",
  "{0} ч назад": "vor {0} Std.",
  "{0} мин назад": "vor {0} Min.",

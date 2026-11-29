@@ -155,6 +155,7 @@ public partial class MainWindow : Window
         Safely("recording", InitRecording);
         Safely("extras", InitExtras);
         Safely("phones", InitPhones);
+        Safely("while away", InitWhileAway);
 
         OnTick();
         _tick.Start();
