@@ -227,7 +227,10 @@ public sealed class Settings
     public bool HideInFullscreen { get; set; } = true;
     /// <summary>Attached to the top edge of the screen like a notch (true) or floating pill (false).</summary>
     public bool Docked { get; set; }
-    public bool ExpandOnHover { get; set; } = true;
+    /// <summary>Opens under a resting cursor, without a click. Off by default; saved under a new name so
+    /// the old "ExpandOnHover": true in existing files no longer turns it on.</summary>
+    [JsonPropertyName("OpenOnHover")]
+    public bool ExpandOnHover { get; set; }
     /// <summary>A cursor flying onto the island over another window (a game, a hand on its way to the tabs) goes through it.</summary>
     public bool YieldToCursor { get; set; } = true;
     /// <summary>The island remembers where it was moved for each program in front, and floats there.</summary>

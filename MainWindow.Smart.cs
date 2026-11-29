@@ -20,10 +20,11 @@ public partial class MainWindow
 
     private DateTime _closedAt = DateTime.MinValue, _copiedAt = DateTime.MinValue;
 
-    /// <summary>The user opens the folded island (hover or click): pick the tab, then open.</summary>
+    /// <summary>The user opens the folded island (hover or click): always on the first tab, then open.</summary>
     private void OpenSmart()
     {
-        if (Smart && SmartTab() is { } tab && tab.IsChecked != true) tab.IsChecked = true;
+        if (PageTabs.FirstOrDefault(t => t.Visibility == System.Windows.Visibility.Visible) is { } first && first.IsChecked != true)
+            first.IsChecked = true;
         Expand();
     }
 
