@@ -981,6 +981,8 @@
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ЗАРЯД УСТРОЙСТВ"/>
                     <TextBlock x:Name="BatteryText" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12.5" Text="Проверяю…"/>
+                    <TextBlock x:Name="PhoneHint" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11" Opacity="0.6" Cursor="Hand"
+                               Text="Телефон по Wi-Fi: нажмите, чтобы скопировать адрес" MouseLeftButtonUp="PhoneHint_Click"/>
                   </StackPanel>
                 </Border>
               </UniformGrid>

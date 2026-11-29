@@ -15,7 +15,8 @@ namespace DynamicIsland.Services;
 /// </summary>
 public static class Updater
 {
-    public const string Repo = "Fuwni/dynamic-island-windows";
+    // own builds come from this fork's releases (tools/release.ps1 publishes them)
+    public const string Repo = "thxplss/dynamic-island-windows";
     public static string ReleasesPage => $"https://github.com/{Repo}/releases/latest";
 
     public sealed record UpdateInfo(Version Version, string Tag, string? SetupUrl, long SetupSize, string? Sha256, string PageUrl);

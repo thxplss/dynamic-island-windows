@@ -760,7 +760,9 @@ public partial class MainWindow
 
     private FrameworkElement WidgetSetCards(bool onIsland)
     {
-        var wrap = new WrapPanel();
+        // on the island: two even columns across the whole tile (fixed 280 px cards didn't fit two in a row there)
+        Panel wrap = onIsland ? new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 } : new WrapPanel();
+        int n = 0;
         foreach (var (name, about, ids) in WidgetSets)
         {
             var icons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
@@ -780,6 +782,7 @@ public partial class MainWindow
             var set = ids;
             var card = WKey(content, Solid(0xFF, 0xFF, 0xFF, 0x14), null, () => { AddWidgetSet(set); if (onIsland) RenderWidgetsPage(); }, onIsland ? 280 : 190, double.NaN, 18, evenWhenEditing: true);
             card.Height = double.NaN; card.Margin = new Thickness(0, 0, 10, 10); card.ToolTip = L.T("Добавить набор на рабочий стол");
+            if (onIsland) { card.Width = double.NaN; card.Margin = new Thickness(n++ % 2 == 0 ? 0 : 5, 0, n % 2 == 1 ? 5 : 0, 10); }
             ((FrameworkElement)card.Tag).HorizontalAlignment = HorizontalAlignment.Left;
             wrap.Children.Add(card);
         }

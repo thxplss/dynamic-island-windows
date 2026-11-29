@@ -461,14 +461,60 @@ public partial class MainWindow
             // never leave "Проверяю…" hanging
             var readings = await Task.WhenAny(check, Task.Delay(6000)) == check ? check.Result : [];
             bool g435 = await Task.Run(() => HeadsetBattery.HasDevice(0x0ACB));
-            BatteryText.Text = readings.Count > 0
-                ? string.Join("\n", readings.Select(x => $"{x.Device}: {x.Percent}%{(x.Charging ? " ⚡" : "")}"))
+            var lines = readings.Select(x => $"{x.Device}: {x.Percent}%{(x.Charging ? " ⚡" : "")}").Concat(PhoneLines()).ToList();
+            BatteryText.Text = lines.Count > 0
+                ? string.Join("\n", lines)
                 : g435
                     ? L.T("Logitech G435 не передаёт заряд компьютеру — даже G HUB его не показывает. Здесь появятся устройства, которые умеют сообщать заряд.")
                     : L.T("Нет устройств, которые сообщают заряд.");
             if (_demoMedia != null) BatteryText.Text = L.T("Нет устройств, которые сообщают заряд.");
             Remeasure();
         }
+    }
+
+    // ================================================================ phones and tablets over Wi-Fi
+
+    private void InitPhones()
+    {
+        if (!_settings.PhoneBattery)
+        {
+            PhoneHint.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (string.IsNullOrEmpty(_settings.PhoneBatteryToken))
+        {
+            _settings.PhoneBatteryToken = PhoneBattery.NewToken();
+            _settings.Save();
+        }
+        PhoneBattery.Changed += () => Dispatcher.BeginInvoke(() =>
+        {
+            _batteryAt = default;   // the next look at the tab shows the new reading at once
+            if (_mode == Mode.Expanded && TabSystem.IsChecked == true) _ = RefreshSystemAsync(full: true);
+        });
+        PhoneBattery.Start(_settings.PhoneBatteryToken);
+    }
+
+    private static IEnumerable<string> PhoneLines()
+    {
+        foreach (var d in PhoneBattery.Devices)
+        {
+            var age = DateTime.Now - d.At;
+            string when = age >= TimeSpan.FromHours(1) ? " · " + L.F("{0} ч назад", (int)age.TotalHours)
+                : age >= TimeSpan.FromMinutes(15) ? " · " + L.F("{0} мин назад", (int)age.TotalMinutes)
+                : "";
+            yield return $"{d.Name}: {d.Percent}%{(d.Charging ? " ⚡" : "")}{when}";
+        }
+    }
+
+    private async void PhoneHint_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        var address = PhoneBattery.Address(_settings.PhoneBatteryToken) + "&name=iPhone&level=50&charging=0";
+        try { Clipboard.SetText(address); }
+        catch (Exception ex) { Log.Write("phones: clipboard: " + ex.Message); }
+        PhoneHint.Text = address;
+        await Task.Delay(8000);
+        PhoneHint.Text = L.T("Телефон по Wi-Fi: нажмите, чтобы скопировать адрес");
     }
 
     private void MicMute_Click(object sender, RoutedEventArgs e)

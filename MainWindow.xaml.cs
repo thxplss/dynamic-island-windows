@@ -154,6 +154,7 @@ public partial class MainWindow : Window
         Safely("claude", InitClaude);
         Safely("recording", InitRecording);
         Safely("extras", InitExtras);
+        Safely("phones", InitPhones);
 
         OnTick();
         _tick.Start();
@@ -3418,6 +3419,7 @@ public partial class MainWindow : Window
         StartupGuard.Done();
         FocusMode.End(); // never leave Windows notifications switched off
         _fps.Dispose();
+        PhoneBattery.Stop();
         ShutdownControlCenter(); // taskbar and desktop icons come back
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         if (_recording.IsRecording) _recording.Stop();
@@ -4064,16 +4066,15 @@ public partial class MainWindow : Window
     private int _wheelSum;
 
     /// <summary>
-    /// The open island: the wheel goes through its tabs (down: the next one). A list that can scroll, a slider, a text box
-    /// or the equaliser under the cursor keep the wheel for themselves. A touchpad's small steps add up to one notch.
+    /// The open island: the wheel goes through its tabs (down: the next one) only with the cursor on the tab strip itself;
+    /// anywhere else the wheel stays with the page (scrolling it, or nothing). A touchpad's small steps add up to one notch.
     /// </summary>
     private void WheelTabs(MouseWheelEventArgs e)
     {
+        bool onTabs = false;
         for (var d = e.OriginalSource as DependencyObject; d != null && d != Island; d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-        {
-            if (d is Slider or ComboBox or TextBoxBase or Views.EqView) return;
-            if (d is ScrollViewer sv && (sv.ScrollableHeight > 0.5 || sv.ScrollableWidth > 0.5)) return;
-        }
+            if (d == TabStrip) { onTabs = true; break; }
+        if (!onTabs) return;
         e.Handled = true;
         _wheelSum += e.Delta;
         if (Math.Abs(_wheelSum) < 120) return;

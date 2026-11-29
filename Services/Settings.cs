@@ -78,6 +78,10 @@ public sealed class Settings
     /// <summary>Frosted glass: the desktop behind the island, blurred, under a tint.</summary>
     public bool Glass { get; set; } = true;
     public bool ShowCapsLock { get; set; } = true;
+    /// <summary>Phones and tablets send their battery over the home Wi-Fi (see PhoneBattery).</summary>
+    public bool PhoneBattery { get; set; } = true;
+    /// <summary>The secret a phone puts into its request ("" = make one on the next start).</summary>
+    public string PhoneBatteryToken { get; set; } = "";
     /// <summary>Volume and screen brightness: a level beside the island while they change.</summary>
     public bool ShowLevels { get; set; } = true;
     /// <summary>Copying, unpacking, rendering… (programs that show a percentage in their window title) as a live activity.</summary>
