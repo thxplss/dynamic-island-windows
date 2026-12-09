@@ -16,7 +16,7 @@
     <!-- the demo and test fields are set only by the runs compiled in Debug; in a release build they stay empty -->
     <NoWarn Condition="'$(Configuration)' == 'Release'">$(NoWarn);CS0649</NoWarn>
 
-    <Version>2.3.2</Version>
+    <Version>2.4.0</Version>
     <Product>Atoll</Product>
     <AssemblyTitle>Atoll</AssemblyTitle>
     <Description>Atoll, a Dynamic Island-style island for Windows: music, lyrics, weather, timers, screenshots, chat and more at the top of the screen.</Description>
@@ -59,6 +59,9 @@
 
   <ItemGroup>
     <None Update="Assets\claude-hook.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the extensions that let the island move YouTube's and Spotify's own volume slider (Services/MediaLink.cs) -->
+    <None Update="browser-extension\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="spicetify\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Resource Include="Assets\icon.ico" />
     <EmbeddedResource Include="Assets\lang\*.json" />
     <EmbeddedResource Include="CHANGELOG.md" LogicalName="DynamicIsland.CHANGELOG.md" />

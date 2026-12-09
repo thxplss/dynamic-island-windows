@@ -172,6 +172,7 @@ public partial class MainWindow : Window
         Safely("extras", InitExtras);
         Safely("phones", InitPhones);
         Safely("while away", InitWhileAway);
+        Safely("media link", InitMediaLink);
 
         OnTick();
         _tick.Start();

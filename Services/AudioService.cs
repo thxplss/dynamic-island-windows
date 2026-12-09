@@ -129,6 +129,8 @@ public sealed class AudioService
 
     public (float Volume, bool PerApp) GetVolume(string appId)
     {
+        // the player's own slider (YouTube in a browser, Spotify) when its extension is connected
+        if (Settings.Current.PlayerVolumeLink && MediaLink.For(appId) is { Volume: { } own }) return ((float)own, true);
         try
         {
             var s = FindSession(appId);
@@ -318,6 +320,7 @@ public sealed class AudioService
     public void SetVolume(string appId, float value)
     {
         value = Math.Clamp(value, 0f, 1f);
+        if (Settings.Current.PlayerVolumeLink && MediaLink.SetVolume(appId, value)) return;
         try
         {
             var s = FindSession(appId);

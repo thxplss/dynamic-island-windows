@@ -1,4 +1,12 @@
 {
+ "Громкость — ползунком самого плеера (YouTube в браузере, Spotify)": "Volume moves the player's own slider (YouTube in a browser, Spotify)",
+ "Расширение для браузера…": "Browser extension…",
+ "Подключено: {0}": "Connected: {0}",
+ "Расширение не подключено: пока громкость меняется в микшере Windows (звук тише, а ползунок YouTube стоит на месте).": "The extension is not connected: for now the volume changes in the Windows mixer (the sound gets quieter, YouTube's slider stays put).",
+ "Яндекс Браузер": "Yandex Browser",
+ "Папка расширения не найдена": "Extension folder not found",
+ "Расширение для браузера": "Browser extension",
+ "Путь скопирован. В браузере: chrome://extensions → «Режим разработчика» → «Загрузить распакованное» → вставьте путь": "Path copied. In the browser: chrome://extensions → \"Developer mode\" → \"Load unpacked\" → paste the path",
  "Пока вас не было": "While you were away",
  "Уведомлений: {0}": "Notifications: {0}",
  "После разблокировки — что пропущено": "After unlocking — what you missed",

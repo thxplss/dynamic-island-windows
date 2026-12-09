@@ -218,6 +218,8 @@ public partial class MainWindow
         DonateButton.Visibility = DonateUrl.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RefreshFpsAccess();
         KaraokeSwitch.IsChecked = _settings.Karaoke;
+        PlayerVolumeSwitch.IsChecked = _settings.PlayerVolumeLink;
+        RefreshPlayerLinkStatus();
         NotifySwitch.IsChecked = _settings.MirrorNotifications;
         RefreshNotifyHint();
         NotifyAllSwitch.IsChecked = _settings.MirrorAllApps;
@@ -313,6 +315,7 @@ public partial class MainWindow
         if (sender == GameStatsSwitch && GameStatsSwitch.IsChecked == true) FullscreenSwitch.IsChecked = false;
         _settings.ExpandOnHover = HoverSwitch.IsChecked == true;
         _settings.WhileAwaySummary = WhileAwaySwitch.IsChecked == true;
+        _settings.PlayerVolumeLink = PlayerVolumeSwitch.IsChecked == true;
         _settings.YieldToCursor = YieldSwitch.IsChecked == true;
         if (_settings.PlacePerApp != (PlacePerAppSwitch.IsChecked == true))
         {

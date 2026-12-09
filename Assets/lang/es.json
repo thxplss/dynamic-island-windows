@@ -1,4 +1,12 @@
 {
+ "Громкость — ползунком самого плеера (YouTube в браузере, Spotify)": "El volumen mueve el control del propio reproductor (YouTube en el navegador, Spotify)",
+ "Расширение для браузера…": "Extensión para el navegador…",
+ "Подключено: {0}": "Conectado: {0}",
+ "Расширение не подключено: пока громкость меняется в микшере Windows (звук тише, а ползунок YouTube стоит на месте).": "La extensión no está conectada: por ahora el volumen cambia en el mezclador de Windows (el sonido baja, el control de YouTube no se mueve).",
+ "Яндекс Браузер": "Yandex Browser",
+ "Папка расширения не найдена": "No se encontró la carpeta de la extensión",
+ "Расширение для браузера": "Extensión para el navegador",
+ "Путь скопирован. В браузере: chrome://extensions → «Режим разработчика» → «Загрузить распакованное» → вставьте путь": "Ruta copiada. En el navegador: chrome://extensions → «Modo de desarrollador» → «Cargar descomprimida» → pega la ruta",
  "Пока вас не было": "Mientras no estabas",
  "Уведомлений: {0}": "Notificaciones: {0}",
  "После разблокировки — что пропущено": "Al desbloquear — lo que te perdiste",

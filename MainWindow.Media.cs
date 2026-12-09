@@ -209,9 +209,17 @@ public partial class MainWindow
         _volumeUpdating = true;
         VolumeSlider.Value = vol;
         _volumeUpdating = false;
-        VolumeLabel.Text = perApp && _lastMedia != null
+        VolumeLabel.Text = VolumeLabelFor(perApp, vol);
+    }
+
+    /// <summary>"Chrome · youtube.com · 40%" when the page's own slider is linked, "Spotify · 40%", "Total · 40%".</summary>
+    private string VolumeLabelFor(bool perApp, double vol)
+    {
+        if (!perApp || _lastMedia == null) return L.F("Общая · {0}%", Math.Round(vol * 100));
+        var site = _settings.PlayerVolumeLink ? MediaLink.For(_lastMedia.AppId ?? "")?.Site : null;
+        return string.IsNullOrEmpty(site)
             ? $"{_lastMedia.SourceApp} · {Math.Round(vol * 100)}%"
-            : L.F("Общая · {0}%", Math.Round(vol * 100));
+            : $"{_lastMedia.SourceApp} · {site.Replace("www.", "")} · {Math.Round(vol * 100)}%";
     }
 
     private void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -220,7 +228,7 @@ public partial class MainWindow
         var app = _lastMedia?.AppId ?? "";
         _audio.SetVolume(app, (float)e.NewValue);
         var (_, perApp) = _audio.GetVolume(app);
-        VolumeLabel.Text = (perApp && _lastMedia != null ? _lastMedia.SourceApp : L.T("Общая")) + $" · {Math.Round(e.NewValue * 100)}%";
+        VolumeLabel.Text = VolumeLabelFor(perApp, e.NewValue);
     }
 
     // ------------------------------------------------------------------ lyrics
