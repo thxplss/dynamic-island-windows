@@ -65,7 +65,7 @@ public partial class MainWindow
         if (!show) return;
         Garland.Still = Lite;
         if (Lite) { _garlandTimer.Interval = TimeSpan.FromMilliseconds(500); Garland.InvalidateVisual(); return; }
-        _garlandTimer.Interval = TimeSpan.FromMilliseconds(100);   // a slow twinkle: ten pictures a second are plenty
+        _garlandTimer.Interval = TimeSpan.FromMilliseconds(140);   // a slow twinkle: seven pictures a second are plenty
         if (Garland.Kind.Length > 0) Garland.Step(dt);
     }
 }

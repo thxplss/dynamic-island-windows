@@ -81,7 +81,7 @@ public sealed class SnowfallWindow : Window
         get
         {
             double mp = Monitor.Width * Monitor.Height * Dpi * Dpi / 1e6;
-            int ms = mp <= 2.4 ? 40 : mp <= 4.5 ? 50 : 66;   // 25, 20, 15 a second: the flakes drift slowly, it is enough
+            int ms = mp <= 2.4 ? 50 : mp <= 4.5 ? 66 : 83;   // 20, 15, 12 a second: the flakes drift slowly and the whole screen-sized layer is redrawn each time
             return Density < 1 ? ms * 3 / 2 : ms;
         }
     }
@@ -183,7 +183,7 @@ public sealed class SnowfallWindow : Window
         _t += dt;
         // a soft wind that turns now and then
         _wind = Math.Sin(_t * 0.11) * 14 + Math.Sin(_t * 0.37 + 1.3) * 6;
-        int want = (int)Math.Clamp(Monitor.Width * Monitor.Height / 9500 * Density, 20, 320);
+        int want = (int)Math.Clamp(Monitor.Width * Monitor.Height / 13000 * Density, 20, 220);
         var flakes = _sky.Flakes;
         while (flakes.Count < want) flakes.Add(NewFlake(anywhere: flakes.Count < want / 2 && _t < 1));
         if (flakes.Count > want) flakes.RemoveRange(want, flakes.Count - want);

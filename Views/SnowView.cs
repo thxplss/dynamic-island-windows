@@ -340,7 +340,8 @@ public sealed class SnowView : FrameworkElement
                 rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xE8, 0xF4, 0xFF), end));
                 rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xE8, 0xF4, 0xFF), 1 - end));
                 rim.GradientStops.Add(new GradientStop(Color.FromArgb(0x60, 0xE8, 0xF4, 0xFF), 1));
-                gdc.DrawRoundedRectangle(null, new Pen(rim, 3.2), pill, rad, rad);
+                // the pen is centred on the outline, so it is drawn on the pill shrunk by half its width: the same rim inside, no clip needed
+                gdc.DrawRoundedRectangle(null, new Pen(rim, 3.2), new Rect(pill.Left + 1.6, pill.Top + 1.6, Math.Max(1, pill.Width - 3.2), Math.Max(1, pill.Height - 3.2)), rad - 1.6, rad - 1.6);
                 gdc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(0xE8, 0xF4, 0xFA, 0xFF)), 0.75) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, crystals);
                 foreach (var g in glints)
                 {
@@ -350,10 +351,10 @@ public sealed class SnowView : FrameworkElement
             group.Freeze();
             _frostLines = group;
         }
-        dc.PushClip(new RectangleGeometry(pill, rad, rad));
-        dc.PushOpacity(Math.Clamp(_frost, 0, 1));
-        dc.DrawDrawing(_frostLines);
-        dc.Pop(); dc.Pop();
+        // a clip and an opacity each make WPF draw through an extra layer, and the frost is redrawn with every flake that
+        // lands on the drift: no clip at all, and an opacity only while the frost is still growing or melting
+        if (_frost < 0.99) { dc.PushOpacity(Math.Clamp(_frost, 0, 1)); dc.DrawDrawing(_frostLines); dc.Pop(); }
+        else dc.DrawDrawing(_frostLines);
     }
 
     /// <summary>Tests: flakes in the air, the drift's highest point, how much frost; and the snow lying on it.</summary>
