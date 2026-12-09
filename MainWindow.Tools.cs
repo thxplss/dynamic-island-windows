@@ -116,7 +116,42 @@ public partial class MainWindow
 
     // ================================================================ clipboard history
 
-    private sealed record ClipItem(string? Text, BitmapSource? Image, string[]? Files, DateTime At);
+    /// <summary>
+    /// One copied thing. A picture is kept as a small preview (Image) and its PNG (Png): a screenshot held as it came
+    /// from the clipboard weighs 8 MB (33 MB at 4K) of memory, thirty of them hundreds; its PNG is a fraction of that.
+    /// </summary>
+    private sealed record ClipItem(string? Text, BitmapSource? Image, string[]? Files, DateTime At, byte[]? Png = null)
+    {
+        /// <summary>The picture at its full size again (to put it back on the clipboard).</summary>
+        public BitmapSource? Full()
+        {
+            if (Png == null) return Image;
+            var frame = BitmapFrame.Create(new System.IO.MemoryStream(Png), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            frame.Freeze();
+            return frame;
+        }
+    }
+
+    /// <summary>A copied picture → its PNG and a preview up to 240 px wide (off the UI thread: it takes a moment).</summary>
+    private static async Task<(byte[] Png, BitmapSource Preview)> PackPicture(BitmapSource img)
+    {
+        return await Task.Run(() =>
+        {
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(img));
+            using var ms = new System.IO.MemoryStream();
+            enc.Save(ms);
+            var png = ms.ToArray();
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.StreamSource = new System.IO.MemoryStream(png);
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            if (img.PixelWidth > 240) bi.DecodePixelWidth = 240;
+            bi.EndInit();
+            bi.Freeze();
+            return (png, (BitmapSource)bi);
+        });
+    }
 
     private readonly List<ClipItem> _clips = [];
     private IntPtr _lastExternalWindow;
@@ -169,7 +204,12 @@ public partial class MainWindow
                 else if (Clipboard.ContainsImage())
                 {
                     var img = Clipboard.GetImage();
-                    if (img != null) { img.Freeze(); item = new ClipItem(null, img, null, DateTime.Now); }
+                    if (img != null)
+                    {
+                        img.Freeze();
+                        var (png, preview) = await PackPicture(img);
+                        item = new ClipItem(null, preview, null, DateTime.Now, png);
+                    }
                 }
                 else if (Clipboard.ContainsFileDropList())
                 {
@@ -234,7 +274,7 @@ public partial class MainWindow
         try
         {
             if (c.Text != null) Clipboard.SetText(c.Text);
-            else if (c.Image != null) Clipboard.SetImage(c.Image);
+            else if (c.Full() is { } picture) Clipboard.SetImage(picture);
             else if (c.Files != null) FileDropActions.CopyFiles(c.Files);
         }
         catch { ShowToast("", L.T("Буфер обмена занят"), null); return; }
@@ -369,10 +409,26 @@ public partial class MainWindow
     private void ReminderAdd_Click(object sender, RoutedEventArgs e)
     {
         var title = ReminderTitleBox.Text.Trim();
-        var when = CalendarService.ParseWhen(ReminderWhenBox.Text);
+        var whenText = ReminderWhenBox.Text.Trim();
+        var now = DateTime.Now;
+        var when = CalendarService.ParseWhen(whenText, now);
+        // the time written in the first box: "18:30" there and the words in the second, or "call mum at 18:30" in one
+        if (when == null && CalendarService.ParseWhen(title, now) is { } inTitle && CalendarService.WithoutWhen(title) is var rest && rest != title)
+        {
+            when = inTitle;
+            title = rest.Length > 0 ? rest : whenText.Length > 0 ? whenText : L.T("Напоминание");
+        }
         if (title.Length == 0 || when == null)
         {
-            ReminderHint.Text = title.Length == 0 ? L.T("Напишите, о чём напомнить") : L.T("Не понял время. Примеры: 18:30, завтра 9:00, через 20 мин, 15.11 14:00");
+            ReminderHint.Text = title.Length == 0 ? L.T("Напишите, о чём напомнить")
+                : L.T("Не понял время. Например: 18:30 · завтра 9:00 · через 20 мин · через 2 дня · 15.11 14:00");
+            ReminderHint.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
+            return;
+        }
+        if (when.Value < now.AddSeconds(-30))
+        {
+            // "сегодня 14:00" after 14:00, "01.01": said, not quietly moved to another day
+            ReminderHint.Text = L.F("Это время уже прошло: {0}", when.Value.ToString(L.T("dd.MM в HH:mm")));
             ReminderHint.SetResourceReference(TextBlock.ForegroundProperty, "Danger");
             return;
         }

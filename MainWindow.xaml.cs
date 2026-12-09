@@ -18,7 +18,13 @@ public partial class MainWindow : Window
     private enum Mode { Compact, Expanded, Toast, Claude, Drop, Command }
 
     /// <summary>Floating pill keeps a small gap; docked it grows straight out of the screen edge.</summary>
-    private double IslandTopMargin => _edge == Edge.Free ? 8 : 0;
+    // a garland's upper lights need room above the floating pill, or the window's edge would cut them
+    /// <summary>
+    /// Room above the island in its window. Flush with the top edge: none. Anywhere else, room for the New Year's
+    /// garland (its upper lights) and the snow settling on its top, in the taskbar and on the other edges too (with
+    /// none there, the window's edge cut them off); floating without them, a little for the glow.
+    /// </summary>
+    private double IslandTopMargin => TopNotch ? 0 : GarlandKind.Length > 0 || SnowOn ? 20 : _edge == Edge.Free ? 8 : 0;
     private const double CompactHeight = 36;
 
     private readonly Settings _settings = Settings.Current;
@@ -91,6 +97,7 @@ public partial class MainWindow : Window
 
         PlaceWindow();
         _tick.Tick += (_, _) => Measure("tick", OnTick);
+        Island.LostMouseCapture += (_, _) => { if (_dragging) Dispatcher.BeginInvoke(EndLostDrag, DispatcherPriority.Input); };
         _gaze.Tick += (_, _) => Measure("gaze", UpdateGaze);
         _blink.Tick += (_, _) => Blink();
         // hover: not while typing (the cursor just happens to sit there), and on the tab that fits the moment
@@ -126,16 +133,25 @@ public partial class MainWindow : Window
 #endif
 
         // the last start never got as far as showing the island: light graphics before any glass or effect runs
+        // (only for this start, unless two starts in a row failed: being closed in its first seconds — by the setup, a
+        // shutdown — once switched light graphics on for good, and the island looked worse ever after)
         bool rescued = StartupGuard.PreviousFailed && _settings.LiteGraphics != true;
+        var liteBefore = _settings.LiteGraphics;
         if (rescued)
         {
+            _settings.StartRescues++;
             _settings.LiteGraphics = true;
             _settings.Save();
-            Log.Write("start: the last start did not finish — light graphics switched on");
+            Log.Write($"start: the last start did not finish — light graphics switched on ({(_settings.StartRescues >= 2 ? "for good: twice in a row" : "for this start")})");
         }
         // up for a few seconds: this start counts as good
         var up = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        up.Tick += (_, _) => { up.Stop(); StartupGuard.Done(); };
+        up.Tick += (_, _) =>
+        {
+            up.Stop(); StartupGuard.Done();
+            if (rescued && _settings.StartRescues < 2) { _settings.LiteGraphics = liteBefore; _settings.Save(); Log.Write("start: light graphics back as they were (from the next start)"); }
+            else if (!rescued && _settings.StartRescues != 0) { _settings.StartRescues = 0; _settings.Save(); }
+        };
         up.Start();
         Safely("theme", ApplyThemeLocal);
         Safely("character", () => Character.Kind = _settings.Character);
@@ -167,7 +183,7 @@ public partial class MainWindow : Window
 
         if (rescued)
             _ = Dispatcher.InvokeAsync(() => ShowToast("\uE7BA", L.T("Включена облегчённая графика"),
-                L.T("Прошлый запуск не удался, поэтому эффекты выключены. Вернуть: Настройки → Поведение."), ms: 8000),
+                L.T("Прошлый запуск не удался, поэтому эффекты выключены. Вернуть: Настройки → Внешний вид → Графика."), ms: 8000),
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (_settings.Hidden) HideIsland(animate: false);
 
@@ -2668,7 +2684,7 @@ public partial class MainWindow : Window
                     _settings.LockPosition = true;
                     _settings.IslandScale = 100;
                     TabSettings.IsChecked = true; _pinnedOpen = true; Expand();
-                    ((System.Windows.Controls.RadioButton)SettingsNav.Children[3]).IsChecked = true;
+                    ShowSettingsPageOf(HideAppChips);
                     await Task.Delay(900);
                     RefreshSettingsPage();
                     BuildHideAppChips();
@@ -2958,7 +2974,21 @@ public partial class MainWindow : Window
                     return;
                 }
                 if (action == "edgeshot") { await RunEdgeShotsAsync(args[r + 2]); return; }
-                if (action == "edgetest") { await RunEdgeTestAsync(); return; }
+                if (action == "smoothbench") { await RunSmoothBenchAsync(args.ElementAtOrDefault(r + 2) ?? "clear"); return; }
+                if (action == "polishtest") { await RunPolishTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
+                if (action == "widgetspagetest") { await RunWidgetsPageTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
+                if (action == "widgetglasstest") { await RunWidgetGlassTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
+                if (action == "settingstest") { await RunSettingsTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "alarmtest") { await RunAlarmTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "ocrtest") { await RunOcrTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "widgetshapes") { await RunWidgetShapesTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "musicwidgettest") { await RunMusicWidgetTestAsync(); return; }
+                if (action == "memprobe") { await RunMemProbeAsync(); return; }
+                if (action == "snowbench") { await RunSnowBenchAsync(); return; }
+                if (action == "snowfalltest") { await RunSnowfallTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "newyearshot") { await RunNewYearShotsAsync(args[r + 2], args.ElementAtOrDefault(r + 3) ?? "all"); return; }
+                if (action == "hatsheet") { CaptureService.SavePng(Views.CharacterView.TestSheet(), args[r + 2]); Application.Current.Shutdown(); return; }
+                if (action == "edgetest") { await RunEdgeTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
                 if (action == "glassbench")   // test (2.1): what the glass costs and how often its picture changes: glassbench liquid|plain [mag]
                 {
                     Settings.ReadOnly = true;
@@ -3831,6 +3861,7 @@ public partial class MainWindow : Window
     {
         var old = _mode;
         _mode = mode;
+        if (Garland.Kind.Length > 0 && mode != old) GarlandTick();   // the garland goes at once as the island opens (it stretched over it)
         if (mode == Mode.Expanded && old != Mode.Expanded) HomeMissed.Refresh(fold: true);
         if (Vertical && (mode == Mode.Compact) != (old == Mode.Compact)) UpdateGlassFill();   // on a side the folded pill shades across, the open island down
 
@@ -3877,6 +3908,7 @@ public partial class MainWindow : Window
         ClearUnread();
         SetMode(Mode.Expanded);
         OnPageShown();
+        NewYearOpened();
     }
 
     private void TryCollapse()
@@ -3942,10 +3974,9 @@ public partial class MainWindow : Window
         double slide = index > _tabIndex ? 26 : index < _tabIndex ? -26 : 0;
         _tabIndex = Math.Max(0, index);
 
-        foreach (var page in AllPages)
-            page.Visibility = Visibility.Collapsed;
-
-        Reveal(CurrentPage, 0.98, slide, 0);
+        var next = CurrentPage;
+        SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
+        Reveal(next, 0.98, slide, 0);
         UpdatePageDots();
         if (_mode == Mode.Expanded)
         {
@@ -4017,7 +4048,8 @@ public partial class MainWindow : Window
     {
         while (d != null)
         {
-            if (d is ButtonBase or TextBoxBase or Slider or ScrollBar or InkCanvas) return true;
+            // (RangeBase: sliders of every kind, the settings' scrubbers too, which once dragged the whole island)
+            if (d is ButtonBase or TextBoxBase or PasswordBox or RangeBase and not ProgressBar or InkCanvas or Views.EqView) return true;
             if (d is FrameworkElement fe && fe.Name is "ChatHost" or "MusicWebHost" or "MusicResults" or "ShelfList" or "CommandResults") return true;
             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
         }
@@ -4034,7 +4066,8 @@ public partial class MainWindow : Window
 
     private void Island_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        // every touch makes a wave
+        // every touch: a soft light under the cursor (and a wave, in liquid glass)
+        SpawnPressLight(e.GetPosition(RippleLayer));
         SpawnRipple(e.GetPosition(RippleLayer));
         Kick(1.4);
 
@@ -4044,6 +4077,7 @@ public partial class MainWindow : Window
         bool interactive = IsInteractive(e.OriginalSource as DependencyObject);
         if (!interactive && _mode == Mode.Compact)
         {
+            LeanPressAt(e.GetPosition(Island));   // it gives way where it was pressed
             Squish(1 - 0.045 * LiquidK);
             if (!Services.Motion.Reduced) { _press.Target = 96; StartRendering(); }
         }
@@ -4095,6 +4129,8 @@ public partial class MainWindow : Window
         var d = c - _pressCursor;
         if (!_dragging)
         {
+            // something inside took the mouse (a slider, a band of the equaliser, a chip being moved): it is theirs
+            if (Mouse.Captured is UIElement held && !ReferenceEquals(held, Island) && !ReferenceEquals(held, this)) { _pressed = false; return; }
             if (Math.Abs(d.X) < 6 && Math.Abs(d.Y) < 6) return;
             _dragging = true;
             OnDragStarted();
@@ -4307,6 +4343,7 @@ public partial class MainWindow : Window
 
     private void WatchFullscreen()
     {
+        if (Morphing) return;   // the next look, 0.6 s on, is soon enough: no frame is lost to it
         // remember where the user was typing, so clipboard items can be pasted back there
         var fg = Native.GetForegroundWindow();
         if (fg != IntPtr.Zero && fg != _hwnd && !OwnsWindow(fg)) _lastExternalWindow = fg;
@@ -4380,10 +4417,12 @@ public partial class MainWindow : Window
         Measure("brightness", WatchBrightness);
         Measure("lyrics line", UpdateLyricLine);
         UpdateLive();
-        if (_tickCount % 4 == 0)
+        if (_tickCount % 8 == 0) _media.PollInBackground();
+        if (_tickCount % 4 == 0) _slowDue = true;
+        if (_slowDue && !Morphing)
         {
+            _slowDue = false;
             Measure("slow tick", SlowTick);
-            if (_tickCount % 8 == 0) _media.PollLegacy();
             if (_mode == Mode.Expanded && TabMusic.IsChecked == true && !VolumeSlider.IsMouseCaptureWithin) RefreshVolume();
         }
     }
@@ -4580,7 +4619,7 @@ public partial class MainWindow : Window
     private void ApplyThemeLocal()
     {
         bool liquid = GlassScene;
-        IslandShadow.Opacity = _settings.DarkTheme && !liquid ? 0.38 : 0.18;
+        IslandShadow.Opacity = ShadowOpacity;
         IslandShadow.BlurRadius = liquid ? 24 : 34;
         IslandShadow.ShadowDepth = liquid ? 8 : 6;
     }

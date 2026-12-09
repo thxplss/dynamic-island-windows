@@ -240,6 +240,8 @@ public partial class MainWindow
 
     private async Task SlowTick()
     {
+        NewYearMinute();
+        if (_slowCount % 15 == 7) WatchMemory();
         CheckAlarms();
         UpdateWidgetPause();
         Measure("frost", CaptureFrost);   // the glass's grab loop picks up whatever changed (hidden, light graphics, a setting)
@@ -367,30 +369,64 @@ public partial class MainWindow
     {
         var now = DateTime.Now;
         var upcoming = _calendar.Upcoming(1).Where(e => !e.AllDay).ToList();
-        _soonEvent = upcoming.FirstOrDefault(e => e.Start - now <= TimeSpan.FromMinutes(15) && e.Start - now > TimeSpan.FromMinutes(-5));
+        // a call stays in reach (its "join") while it goes on; any other event for 5 minutes after it began
+        _soonEvent = upcoming.FirstOrDefault(e => !e.IsReminder && e.Start - now <= TimeSpan.FromMinutes(15)
+            && (e.Link != null && e.End is { } end && end > e.Start ? end > now : e.Start - now > TimeSpan.FromMinutes(-5)));
 
         foreach (var e in upcoming)
         {
+            if (e.IsReminder) continue;   // reminders: below, from the list itself
             var key = e.Title + e.Start.Ticks;
             var left = e.Start - now;
             // an event with a call link: one click on the notice joins the call
             string? link = e.Link;
             Action open = link != null ? () => SafeShell.OpenUrl(link) : () => OpenTab(TabCalendar);
             string sub = link != null ? e.Title + " · " + L.T("нажмите, чтобы войти") : e.Title;
-            if (!e.IsReminder && left <= TimeSpan.FromMinutes(10) && left > TimeSpan.Zero && _eventNotified.Add(key + "10"))
+            if (left <= TimeSpan.FromMinutes(10) && left > TimeSpan.Zero && _eventNotified.Add(key + "10"))
                 ShowToast(link != null ? "\uE714" : "", L.F("Через {0} мин", (int)Math.Ceiling(left.TotalMinutes)), sub, open, ms: link != null ? 9000 : 6000, keep: true);
             if (left <= TimeSpan.Zero && left > TimeSpan.FromMinutes(-2) && _eventNotified.Add(key + "0"))
             {
                 PlayChime();
-                ShowToast(e.IsReminder ? "" : link != null ? "\uE714" : "", e.IsReminder ? L.T("Напоминание") : L.T("Начинается"), sub,
+                ShowToast(link != null ? "\uE714" : "", L.T("Начинается"), sub,
                     open, (Brush)FindResource("Warm"), ms: link != null ? 12000 : 8000, keep: true);
             }
         }
+
+        CheckReminders(now);
 
         // old reminders clean themselves up
         int before = _settings.Reminders.Count;
         _settings.Reminders.RemoveAll(r => r.When < now.AddHours(-12));
         if (_settings.Reminders.Count != before) _settings.Save();
+    }
+
+    /// <summary>
+    /// Each reminder rings once: on time, or as "missed" when its time passed while the PC slept or Atoll was closed
+    /// (it used to be lost after two minutes).
+    /// </summary>
+    private void CheckReminders(DateTime now)
+    {
+        if (!_settings.RemindersRingOnce)
+        {
+            // the first start of this version: those whose time has passed were rung by the one before
+            foreach (var r in _settings.Reminders) if (r.When <= now) r.Notified = true;
+            _settings.RemindersRingOnce = true;
+            _settings.Save();
+        }
+        var due = _settings.Reminders.Where(r => !r.Notified && r.When <= now).OrderBy(r => r.When).ToList();
+        if (due.Count == 0) return;
+        foreach (var r in due) r.Notified = true;
+        _settings.Save();
+        var warm = (Brush)FindResource("Warm");
+        void Open() => OpenTab(TabCalendar);
+        var late = due.Where(r => now - r.When > TimeSpan.FromMinutes(2)).ToList();
+        PlayChime();
+        foreach (var r in due.Except(late))
+            ShowToast("", L.T("Напоминание"), r.Title, Open, warm, ms: 8000, keep: true);
+        if (late.Count == 1)
+            ShowToast("", L.F("Пропущено напоминание · {0}", late[0].When.ToString(late[0].When.Date == now.Date ? "HH:mm" : L.T("dd.MM в HH:mm"))), late[0].Title, Open, warm, ms: 10000, keep: true);
+        else if (late.Count > 1)
+            ShowToast("", L.F("Пропущено напоминаний: {0}", late.Count), string.Join(" · ", late.Select(r => r.Title)), Open, warm, ms: 10000, keep: true);
     }
 
     private static void PlayChime()

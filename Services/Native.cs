@@ -161,7 +161,47 @@ internal static class Native
     }
 
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+
+    /// <summary>The window draws its own picture into a device context, all of it (DirectX content too: PW_RENDERFULLCONTENT).</summary>
+    public static bool PrintFull(IntPtr h, IntPtr hdc) => PrintWindow(h, hdc, 2);
+
+    /// <summary>
+    /// The window a live wallpaper (Wallpaper Engine, Lively) is drawn in, without the desktop's icons and without
+    /// any program's window: Progman's own WorkerW (Windows 11 24H2 and later) or the WorkerW behind Progman
+    /// (earlier). Zero: none. Only looked up, never changed.
+    /// </summary>
+    public static IntPtr WallpaperWindow()
+    {
+        var progman = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Progman", null);
+        if (progman != IntPtr.Zero)
+        {
+            var inner = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
+            if (inner != IntPtr.Zero && IsWindowVisible(inner)) return inner;
+        }
+        for (var w = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "WorkerW", null); w != IntPtr.Zero; w = FindWindowEx(IntPtr.Zero, w, "WorkerW", null))
+            if (IsWindowVisible(w) && FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero && GetWindowRect(w, out var r) && r.Right - r.Left > 100) return w;
+        return IntPtr.Zero;
+    }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string? title);
+
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    public static IntPtr RootWindow(IntPtr h) => GetAncestor(h, 2);     // GA_ROOT: the top-level window a child belongs to
+    public static IntPtr NextWindow(IntPtr h) => GetWindow(h, 2);       // GW_HWNDNEXT: the one below
+    public static IntPtr PreviousWindow(IntPtr h) => GetWindow(h, 3);   // GW_HWNDPREV: the one above
+
+    /// <summary>
+    /// The desktop's own top-level window: the one holding the icons (Progman, or a WorkerW when a live wallpaper
+    /// program has put one in between). Only looked up, never changed.
+    /// </summary>
+    public static IntPtr DesktopWindow()
+    {
+        var progman = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "Progman", null);
+        if (progman != IntPtr.Zero && FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) return progman;
+        for (var w = FindWindowEx(IntPtr.Zero, IntPtr.Zero, "WorkerW", null); w != IntPtr.Zero; w = FindWindowEx(IntPtr.Zero, w, "WorkerW", null))
+            if (FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) return w;
+        return progman;
+    }
 
     /// <summary>The taskbars: the main one and one per other screen (when Windows shows the taskbar on all screens).</summary>
     public static IEnumerable<IntPtr> Taskbars()

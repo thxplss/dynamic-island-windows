@@ -107,7 +107,13 @@ public sealed class ClaudeBridge
         {
             HttpListenerContext ctx;
             try { ctx = await _listener.GetContextAsync(); }
-            catch { return; }
+            catch (Exception e)
+            {
+                if (_listener?.IsListening != true) return;   // stopped: the end
+                Log.Write("claude bridge: " + e.GetType().Name + ": " + e.Message + " — listening on");
+                await Task.Delay(200);
+                continue;
+            }
             _ = Task.Run(() => HandleAsync(ctx));
         }
     }

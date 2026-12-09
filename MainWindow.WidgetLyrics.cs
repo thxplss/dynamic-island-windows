@@ -33,6 +33,7 @@ public partial class MainWindow
     /// <summary>What every lyrics block shows now: the words, or why there are none.</summary>
     private void TickMusicLyrics()
     {
+        if (Morphing) return;
         var m = _lastMedia;
         bool hasTrack = m is { Title.Length: > 0 };
         TimeSpan at = hasTrack ? LyricsPosition() : TimeSpan.Zero;

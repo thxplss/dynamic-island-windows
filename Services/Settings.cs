@@ -107,6 +107,29 @@ public sealed class Settings
     public bool ShowShadow { get; set; } = true;
     /// <summary>A ☰ button in the open island's header for the island's menu (besides the right click).</summary>
     public bool MenuButton { get; set; }
+    /// <summary>The New Year garland round the folded pill: "", "lights", "tinsel", "bulbs" or "stars".</summary>
+    public string? Garland { get; set; }
+    /// <summary>The New Year mood: "auto" (1 December to 14 January), "on" or "off".</summary>
+    public string? NewYearMode { get; set; }
+    public bool NewYearSnow { get; set; } = true;
+    /// <summary>Snow falls over the whole screen (and lands on the island), not just a few flakes round it.</summary>
+    public bool NewYearSnowfall { get; set; } = true;
+    public bool NewYearFrost { get; set; } = true;
+    /// <summary>Frost whatever the weather (else only while it is freezing outside).</summary>
+    public bool NewYearFrostAlways { get; set; }
+    /// <summary>A lighter snowfall: half the flakes, fewer frames (for a slower PC).</summary>
+    public bool NewYearSnowfallLight { get; set; }
+    public bool NewYearHats { get; set; } = true;
+    public bool NewYearFireworks { get; set; } = true;
+    public bool NewYearBells { get; set; }
+    /// <summary>Switched on before December: the year it was (it then lasts to 14 January), and the year it was offered.</summary>
+    public int NewYearEarlyYear { get; set; }
+    public int NewYearOffered { get; set; }
+    /// <summary>The year whose midnight fireworks have gone off already.</summary>
+    public int FireworksYear { get; set; }
+    /// <summary>The tree widget: the December the gifts belong to, and the days opened.</summary>
+    public int TreeSeason { get; set; }
+    public List<int> TreeOpened { get; set; } = [];
     /// <summary>Font family for the whole island ("" = the system one).</summary>
     public string Font { get; set; } = "";
     /// <summary>The clock: 12-hour, with seconds.</summary>
@@ -192,6 +215,8 @@ public sealed class Settings
     /// <summary>Files parked on the shelf (paths only, the files stay where they are).</summary>
     public List<string> Shelf { get; set; } = [];
     public List<Reminder> Reminders { get; set; } = [];
+    /// <summary>Reminders keep whether they rang (Notified): a missed one rings late. False only before 2.3.0 beta 3.</summary>
+    public bool RemindersRingOnce { get; set; }
     public bool PomodoroFocus { get; set; } = true;
     /// <summary>Pomodoro phases, minutes, and the sessions finished today.</summary>
     public int PomodoroWorkMin { get; set; } = 25;
@@ -342,6 +367,17 @@ public sealed class Settings
     public Dictionary<string, string> WidgetSizeOf { get; set; } = [];
     public Dictionary<string, string> WidgetAccentOf { get; set; } = [];
     public Dictionary<string, double> WidgetGlassOf { get; set; } = [];
+    /// <summary>Per widget, its own look: a picture behind it (path), its corner radius (DIP), its text's size (0.8..1.3) and font, a glowing edge (hex).</summary>
+    public Dictionary<string, string> WidgetPictureOf { get; set; } = [];
+    public Dictionary<string, double> WidgetRadiusOf { get; set; } = [];
+    public Dictionary<string, double> WidgetTextOf { get; set; } = [];
+    public Dictionary<string, string> WidgetFontOf { get; set; } = [];
+    public Dictionary<string, string> WidgetEdgeOf { get; set; } = [];
+    /// <summary>The folder widget: what is in it (apps, shortcuts, files, folders) and its name ("" = "Folder").</summary>
+    public List<string> FolderApps { get; set; } = [];
+    /// <summary>Starts in a row that followed one that never finished (light graphics stay on from the second).</summary>
+    public int StartRescues { get; set; }
+    public string FolderName { get; set; } = "";
     public bool WidgetTipShown { get; set; }
     /// <summary>The glass of the widgets: how much the rim bends the picture (0..1) and how soft the blur is (px).</summary>
     public double GlassRefraction { get; set; } = 0.6;
@@ -391,7 +427,11 @@ public sealed class Settings
         }
         catch (Exception ex)
         {
-            Log.Write("settings: unreadable, starting fresh (" + ex.GetType().Name + ")");
+            // kept aside before anything is written over it: alarms, to-dos, widgets, keys can be got back from it
+            string kept = "";
+            try { kept = FilePath + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"); File.Copy(FilePath, kept, overwrite: false); }
+            catch (Exception copy) { kept = "not kept: " + copy.GetType().Name; }
+            Log.Write("settings: unreadable, starting fresh (" + ex.GetType().Name + "), the old file: " + kept);
             s = new Settings();
         }
         if (!string.IsNullOrEmpty(plainKey))

@@ -229,9 +229,9 @@ public partial class MainWindow
         {
             var rest = rm.Groups[1].Value;
             var when = CalendarService.ParseWhen(rest);
-            if (when != null)
+            if (when != null && when.Value > DateTime.Now.AddSeconds(-30))   // a time already past isn't offered
             {
-                var title = Regex.Replace(rest, @"(послезавтра|завтра|сегодня|через\s+\d+\s*\S+|\bв\s+\d{1,2}([:.]\d{2})?|\d{1,2}[:.]\d{2}|\d{1,2}\.\d{1,2}(\.\d{2,4})?)", "", RegexOptions.IgnoreCase).Trim(' ', ',', '.');
+                var title = CalendarService.WithoutWhen(rest);
                 if (title.Length == 0) title = L.T("Напоминание");
                 list.Add(new CommandItem(L.F("Напомнить: {0}", title), when.Value.ToString(L.T("dd.MM в HH:mm")), "", () =>
                 {

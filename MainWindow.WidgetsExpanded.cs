@@ -29,6 +29,8 @@ public partial class MainWindow
         "worldclock" => WorldClockBig(body),
         "photos" => PhotosWidget(body, wash, big: true),
         "launcher" => LauncherWidget(body, 30),
+        "calc" => CalcWidget(body),
+        "folder" => FolderWidget(body, WidgetSize.Grand, open: true),
         "countdown" => CountdownEditor(body, wash),
         _ => BuildWidget(id, body, wash),
     };
@@ -303,7 +305,7 @@ public partial class MainWindow
         {
             var now = DateTime.Now;
             var items = _calendar.Upcoming(7).Where(e => e.AllDay || e.Start > now.AddMinutes(-5)).Take(8).ToList();
-            var key = string.Join("|", items.Select(e => e.Title + e.Start.Ticks));
+            var key = now.Date.Ticks + "|" + string.Join("|", items.Select(e => e.Title + e.Start.Ticks));
             if (key == last) return;
             last = key;
             list.Children.Clear();

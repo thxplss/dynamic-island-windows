@@ -43,7 +43,8 @@ public static class HookRelay
                         Write(src, evt, $"the island answered {(int)response.StatusCode}" + (response.StatusCode == HttpStatusCode.Forbidden ? " (the token in .atoll\\bridge.token is not the island's)" : ""));
                     else if (permission)
                     {
-                        var answer = new StreamReader(response.Content.ReadAsStream(), Encoding.UTF8).ReadToEnd();
+                        string answer;
+                        using (var reader = new StreamReader(response.Content.ReadAsStream(), Encoding.UTF8)) answer = reader.ReadToEnd();
                         if (answer.Length > 0) { stdout.Write(answer); return 0; }
                     }
                 }
@@ -80,7 +81,7 @@ public static class HookRelay
             if (File.Exists(log) && new FileInfo(log).Length > 65536)
             {
                 var text = File.ReadAllText(log, utf8);
-                File.WriteAllText(log, text[^32768..], utf8);
+                File.WriteAllText(log, text[Math.Max(0, text.Length - 32768)..], utf8);   // a file of wide characters can be under 32768 of them
             }
             File.AppendAllText(log, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss}  {src} {evt}: {what}{Environment.NewLine}", utf8);
         }

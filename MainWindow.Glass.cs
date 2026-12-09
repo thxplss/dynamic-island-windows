@@ -44,6 +44,7 @@ public partial class MainWindow
         ("ocean", L.T("Океан"), ["#00C6FF", "#0072FF", "#00E0B0"]),
         ("neon", L.T("Неон"), ["#39FF14", "#00F0FF", "#FF00E5"]),
         ("mono", L.T("Иней"), ["#FFFFFF", "#8E8E93", "#D1D1D6"]),
+        ("festive", L.T("Праздник"), ["#E5383B", "#FFC94D", "#C81D25"]),
     ];
 
     private void InitGlass()
@@ -78,6 +79,7 @@ public partial class MainWindow
     private void ApplyGlass()
     {
         UpdateGlassFill();
+        SyncWidgetTint();   // the widgets' live glass takes the island's tint
         ApplyCaptureExclusion();
         FrostHost.Visibility = IslandGlass ? Visibility.Visible : Visibility.Collapsed;
         if (IslandGlass) CaptureFrost();
@@ -186,7 +188,8 @@ public partial class MainWindow
     private void ApplyCaptureExclusion()
     {
         bool hide = HideFromCapture;
-        if (_sideToast != null) _sideToast.HideFromCapture = hide;   // the notice beside the open island goes along
+        if (_sideToast != null) _sideToast.HideFromCapture = hide;
+        if (_snowfall != null) _snowfall.HideFromCapture = hide;   // the notice beside the open island goes along
         if (_hwnd == IntPtr.Zero || _excluded == hide) return;
         _excluded = hide;
         if (!Native.SetWindowDisplayAffinity(_hwnd, _excluded == true ? Native.WDA_EXCLUDEFROMCAPTURE : 0))
@@ -767,6 +770,13 @@ public partial class MainWindow
     }
 
     // ================================================================ settings: sidebar, look controls
+
+    /// <summary>Opens the settings page that holds this element (pages are found by what is on them, not by their place).</summary>
+    private void ShowSettingsPageOf(FrameworkElement element)
+    {
+        foreach (RadioButton nav in SettingsNav.Children)
+            if (SettingsSections.Children[SettingsNav.Children.IndexOf(nav)] is FrameworkElement sec && (sec == element || sec.IsAncestorOf(element))) { nav.IsChecked = true; return; }
+    }
 
     private void BuildSettingsNav()
     {

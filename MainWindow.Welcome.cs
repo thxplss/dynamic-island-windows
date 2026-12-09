@@ -36,7 +36,7 @@ public partial class MainWindow
         Dispatcher.InvokeAsync(async () =>
         {
             await Task.Delay(4000);   // let the island settle after the update
-            ShowToast("", L.F("Atoll обновился до {0}", ver), L.T("Нажмите — что нового"), () => ShowWhatsNew(ver),
+            ShowToast("", L.F("Atoll обновился до {0}", Updater.Display), L.T("Нажмите — что нового"), () => ShowWhatsNew(ver),
                 (Brush)FindResource("AccentBlue"), ms: 9000);
         });
     }
@@ -225,7 +225,7 @@ public partial class MainWindow
     {
         var lines = WhatsNew(version);
         var (win, body, buttons, title) = OpenCard(460);
-        title.Text = L.F("Atoll {0} — что нового", version);
+        title.Text = L.F("Atoll {0} — что нового", version == Updater.Current.ToString(3) ? Updater.Display : version);
         if (lines.Count == 0) body.Children.Add(CardText(L.T("Исправления и мелкие улучшения."), muted: true));
         var list = new StackPanel();
         foreach (var line in lines)

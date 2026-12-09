@@ -35,10 +35,25 @@ public static class FileDropActions
     {
         long total = Math.Max(1, SizeOf(paths)), done = 0;
         var buffer = new byte[1 << 20];
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // two files of one name (from different folders): the second gets " (2)", not a second entry of that name
+        string UniqueName(string entryName)
+        {
+            if (names.Add(entryName)) return entryName;
+            var dirPart = Path.GetDirectoryName(entryName) ?? "";
+            var stem = Path.GetFileNameWithoutExtension(entryName); var ext = Path.GetExtension(entryName);
+            for (int i = 2; ; i++)
+            {
+                var n = Path.Combine(dirPart, $"{stem} ({i}){ext}");
+                if (names.Add(n)) return n;
+            }
+        }
         void Add(ZipArchive archive, string file, string entryName)
         {
-            var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
-            entry.LastWriteTime = File.GetLastWriteTime(file);
+            var entry = archive.CreateEntry(UniqueName(entryName), CompressionLevel.Optimal);
+            // ZIP keeps dates from 1980 on: an older file is dated 1 January 1980 instead of stopping the archive
+            var when = File.GetLastWriteTime(file);
+            entry.LastWriteTime = when.Year < 1980 ? new DateTime(1980, 1, 1) : when.Year > 2107 ? new DateTime(2107, 12, 31) : when;
             using var src = File.OpenRead(file);
             using var dst = entry.Open();
             int n;
@@ -49,19 +64,40 @@ public static class FileDropActions
                 progress?.Report((double)done / total);
             }
         }
-        var dir = Path.GetDirectoryName(paths[0])!;
-        var name = paths.Count == 1 ? Path.GetFileNameWithoutExtension(paths[0]) : L.T("Архив") + DateTime.Now.ToString(" yyyy-MM-dd HH-mm");
+        var first = paths[0].TrimEnd('\\');
+        bool driveRoot = Path.GetPathRoot(paths[0]) is { } pr && string.Equals(pr.TrimEnd('\\'), first, StringComparison.OrdinalIgnoreCase);
+        // beside the first one; a whole drive (D:\) is zipped onto the desktop, named after its letter
+        var dir = driveRoot ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) : Path.GetDirectoryName(first)!;
+        var name = paths.Count != 1 ? L.T("Архив") + DateTime.Now.ToString(" yyyy-MM-dd HH-mm")
+                 : driveRoot ? first.TrimEnd(':')
+                 : Directory.Exists(first) ? Path.GetFileName(first)   // "my.project" stays "my.project", not "my"
+                 : Path.GetFileNameWithoutExtension(first);
         var zip = Unique(Path.Combine(dir, name + ".zip"));
-        using var archive = ZipFile.Open(zip, ZipArchiveMode.Create);
-        foreach (var p in paths)
+        // written to a file beside it and given its name only when whole: a failure (a locked file, an odd date) never
+        // leaves a broken archive under the real name
+        var part = zip + ".part";
+        try
         {
-            if (Directory.Exists(p))
-            {
-                var root = Path.GetDirectoryName(p.TrimEnd('\\'))!;
-                foreach (var f in Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories))
-                    Add(archive, f, Path.GetRelativePath(root, f));
-            }
-            else Add(archive, p, Path.GetFileName(p));
+            using (var archive = ZipFile.Open(part, ZipArchiveMode.Create))
+                foreach (var p in paths)
+                {
+                    if (Directory.Exists(p))
+                    {
+                        var rootDir = Path.GetDirectoryName(p.TrimEnd('\\')) ?? p;
+                        foreach (var f in Directory.EnumerateFiles(p, "*", SearchOption.AllDirectories))
+                            Add(archive, f, Path.GetRelativePath(rootDir, f));
+                        // empty folders are part of the structure too
+                        foreach (var d in Directory.EnumerateDirectories(p, "*", SearchOption.AllDirectories).Append(p))
+                            if (!Directory.EnumerateFileSystemEntries(d).Any()) archive.CreateEntry(UniqueName(Path.GetRelativePath(rootDir, d).Replace('\\', '/') + "/"));
+                    }
+                    else Add(archive, p, Path.GetFileName(p));
+                }
+            File.Move(part, zip);
+        }
+        catch
+        {
+            try { File.Delete(part); } catch { /* nothing to clean */ }
+            throw;
         }
         progress?.Report(1);
         return zip;

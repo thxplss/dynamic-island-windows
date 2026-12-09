@@ -57,7 +57,7 @@ public partial class MainWindow
 
     private void RefreshUpdateUi()
     {
-        var current = Updater.Current.ToString(3);
+        var current = Updater.Display;
         if (_update == null)
         {
             UpdateStatus.Text = L.F("Установлена последняя версия · {0}", current);

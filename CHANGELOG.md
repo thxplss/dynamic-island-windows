@@ -2,6 +2,154 @@
 
 All notable changes to Atoll (formerly "Dynamic Island for Windows"). Русская версия каждого пункта — ниже английской.
 
+## 2.3.0 — 2026-12-01
+
+The New Year update and widgets of every size, with everything the beta testers found in three betas.
+
+### New
+- **The New Year mood**, by itself from 1 December to 14 January (or always, or never — Settings → Appearance → New Year):
+  - **a garland** around the folded island: fairy lights, tinsel, coloured bulbs or stars, in the taskbar too;
+  - **snow falling on the desktop** (behind your windows, clicks go through it), usual or light, and **snow settling on the island**: it spreads out as the island grows, falls off its edges as it shrinks, and slides off when you shake it;
+  - **frost** on the folded island's ends while it is freezing outside (or always);
+  - **Santa hats** on every pet, and three new pets: Ded Moroz, his reindeer and an elf;
+  - fireworks at midnight on 1 January, sleigh bells when the island opens in December, a New Year theme and a Tree widget.
+- **New season scenes**: sakura in spring, a sunset over the sea in summer, maple leaves in autumn, the northern lights in winter.
+- **Every widget in six sizes**: 1×1, 2×1, 1×2, 2×2, 3×2 and 2×3. The card springs to its new size; dragged by its corner, it takes each size as you reach it.
+- **Folder widget**: drop apps, shortcuts, files or folders on it.
+- **Each widget's own look**: a picture behind it, corner roundness, text size and font, a glowing edge.
+- **Widget glass over a live wallpaper** (Wallpaper Engine) shows the real wallpaper behind it.
+- **A smoother island**: the old page slips away as the new one comes in, the shadow glows in the cover's colour while music plays, a press gives way right under the cursor.
+- **Alarms you won't miss**: a ringing that repeats for a minute (even with the island's sounds off), on a card with "Snooze" and "Stop" — also when the island is hidden.
+- **The calendar gets repeats right**: the 31st of each month, "the first Monday", 29 February, weekdays only, series begun years ago, meetings moved or cancelled on their own, time zones across a change of the clocks. A call keeps its "join" until it ends; 40 days ahead are read.
+- **Reminders understand more**: "in 2 months", "in 3 days", "tomorrow 9.05", "14.30", "3pm". A time already past is said, and a reminder missed while the PC slept comes later as "Missed reminder".
+- **Settings regrouped**: nine tabs with named groups — new General (language, updates, start with Windows, uninstall) and Notifications; Home and Layout became Island; everything New Year under Appearance.
+
+### Fixed
+- Widgets that stopped changing (and lag until light graphics were switched), the music widget keeping an old song or the previous track's cover, a widget vanishing after a move over a live wallpaper, a widget pushing its neighbour aside.
+- Snow freezing in the air, the snowfall loading the PC, the garland stretching over the opening island, switches that only worked together.
+- Text from a screenshot losing a line at the edge or with a long link.
+- The timer's pause, the stopwatch past 24 hours, "0 min passed" for short timers, the clock widget ending a running pomodoro.
+- An alarm just before midnight not ringing after the PC woke, an alarm set for a time already past ringing at once.
+- Unreadable settings or notes are kept as a copy; ZIP keeps empty folders, two files of one name, old dates, and leaves nothing broken behind.
+- Copied pictures take far less memory.
+
+### Good to know
+- The mouse wheel no longer switches the open island's tabs (it did in 2.2): lists and pages scroll.
+- On a slower PC choose the "Light" snowfall; with light graphics there is no snowfall at all.
+- The programs are not signed yet, so Windows may ask before the first start.
+
+### По-русски
+
+**Новое**
+- **Новогоднее настроение** — само с 1 декабря по 14 января (или всегда, или никогда: Настройки → Внешний вид → Новый год):
+  - **гирлянда** вокруг свёрнутого острова: огоньки, мишура, цветные лампы или звёзды, и на панели задач тоже;
+  - **снег на рабочем столе** (за окнами, клики проходят сквозь него), обычный или лёгкий, и **снег, оседающий на острове**: остров стал шире — снег рассыпается, уже — падает с краёв, встряхните — всё осыплется;
+  - **иней** на краях свёрнутого острова в мороз (или всегда);
+  - **шапки Деда Мороза** у всех питомцев и три новых питомца: Дед Мороз, его олень и эльф;
+  - салют в полночь 1 января, бубенцы при открытии острова в декабре, новогодняя тема и виджет «Ёлка».
+- **Новые сцены времён года**: сакура весной, закат над морем летом, кленовые листья осенью, северное сияние зимой.
+- **Любой виджет в шести размерах**: 1×1, 2×1, 1×2, 2×2, 3×2 и 2×3. Карточка на пружине перетекает в новый размер; если тянуть за уголок, принимает каждый размер, как только до него дотянулись.
+- **Виджет «Папка»**: перетащите на него приложения, ярлыки, файлы или папки.
+- **Свой вид у каждого виджета**: картинка фоном, скругление углов, размер и шрифт текста, светящийся край.
+- **Стекло виджетов на живых обоях** (Wallpaper Engine) показывает настоящие обои за ними.
+- **Остров плавнее**: старая страница уплывает, пока появляется новая; пока играет музыка, тень светится цветом обложки; нажатие проминает остров прямо под курсором.
+- **Будильник не пропустишь**: звонок повторяется минуту (даже при выключенных звуках острова), на карточке «Отложить» и «Выключить» — и когда остров скрыт.
+- **Календарь правильно считает повторы**: 31-е число, «первый понедельник», 29 февраля, «по будням», серии, начатые годы назад, отдельно перенесённые и отменённые встречи, часовые пояса после перевода часов. Кнопка «войти» держится до конца созвона; загружается 40 дней вперёд.
+- **Напоминания понимают больше**: «через 2 месяца», «через 3 дня», «завтра 9.05», «14.30», «3pm». О прошедшем времени предупреждает, а пропущенное, пока ПК спал, приходит позже как «Пропущено напоминание».
+- **Настройки разложены заново**: девять вкладок с подписанными группами — новые «Основные» (язык, обновления, автозапуск, удаление) и «Уведомления»; «Главная» и «Раскладка» стали вкладкой «Остров»; всё новогоднее — во «Внешнем виде».
+
+**Исправлено**
+- Виджеты переставали обновляться (и лаги до переключения облегчённой графики), виджет музыки держал старую песню или обложку прошлого трека, виджет пропадал после перемещения на живых обоях, виджет выталкивал соседа.
+- Снег застывал в воздухе, снегопад нагружал компьютер, гирлянда растягивалась на раскрывающийся остров, переключатели снега работали только вместе.
+- Текст со скриншота терял строку у края или с длинной ссылкой.
+- Пауза таймера, секундомер после суток, «0 мин прошло» у коротких таймеров, виджет «Часы» сбрасывал идущий Помодоро.
+- Будильник перед полуночью не звонил после пробуждения ПК, будильник на уже прошедшее время звонил сразу.
+- Нечитаемые настройки и заметки сохраняются копией; ZIP сохраняет пустые папки, два одноимённых файла, старые даты и не оставляет недописанный архив.
+- Скопированные картинки занимают гораздо меньше памяти.
+
+**Полезно знать**
+- Колесо мыши больше не переключает вкладки открытого острова (так было в 2.2): списки и страницы прокручиваются.
+- На слабом ПК выберите «Лёгкий» снегопад; в облегчённой графике снегопада нет совсем.
+- Программа пока без цифровой подписи, поэтому Windows может спросить при первом запуске.
+
+## 2.3.0 beta 3 — 2026-12-01
+
+The calendar, reminders, alarms and timers, from the beta testers' reports. Thank you!
+
+- **Calendar repeats**: a monthly meeting on the 31st skips the short months (it moved to the 28th), "the first Monday" stays a Monday, the 29th of February comes back in leap years, a daily series begun years ago is still shown, "every weekday" skips the weekend. A meeting moved or cancelled on its own shows only where it is now. A repeat keeps its own time zone's time across a change of the clocks (09:00 in Berlin stays 09:00 in Berlin).
+- **Calendar**: an e-mail reminder inside an event no longer becomes its title and loses its call link; a call keeps its "join" until it ends, not 5 minutes after it begins; 40 days ahead are read (14 before), so the month card shows them all; another calendar address drops the old events at once; an unknown time zone is said in the log.
+- **Reminders** understand "in 2 months" (it was 2 minutes), "in 3 days", "in 2 weeks", "tomorrow 9.05", "14.30", "3pm". A time already past ("today 14:00" at 15:00) is said, not moved to tomorrow. The time written in the title's box is found. A reminder missed while the PC slept or Atoll was closed comes later as "Missed reminder".
+- **Alarms**: an alarm for 23:59 rings when the PC wakes at 00:01; one set for a time already past waits for tomorrow instead of ringing at once; the ring is louder and repeats for a minute, even with the island's sounds off; its own card with "Snooze" (5 min) and "Stop", at the top of the screen when the island is hidden; a time the clocks skip rings at the first minute that exists.
+- **Timers**: the stopwatch shows 25:01:01 after a day, not 1:01:01; a short timer says "30 s passed", not "0 min passed"; timers don't move when the clocks change; the clock widget's timer tab doesn't end a running pomodoro without a second press; the ring fills the same way everywhere.
+- **Widgets**: the calendar card shows the next meeting, not a whole-day event; the month card moves a dot when an event moves, and names the days with two letters (Mo, Tu…); the reminders card counts all that are coming and changes "Thu 10:00" to "10:00" when Thursday comes.
+
+### По-русски
+
+- **Повторы в календаре**: ежемесячная встреча на 31-е пропускает короткие месяцы (раньше съезжала на 28-е), «первый понедельник» остаётся понедельником, 29 февраля возвращается в високосные годы, ежедневная серия, начатая годы назад, видна, «по будням» не попадает на выходные. Перенесённая или отменённая встреча из серии показывается только там, где она сейчас. Повтор держит время своего часового пояса после перевода часов (09:00 по Берлину остаётся 09:00 по Берлину).
+- **Календарь**: напоминание на почту внутри события больше не становится его названием и не съедает ссылку на звонок; у созвона кнопка «войти» держится до его конца, а не 5 минут после начала; загружается 40 дней вперёд (было 14), поэтому карточка «Месяц» показывает всё; при смене адреса календаря старые события исчезают сразу; неизвестный часовой пояс записывается в лог.
+- **Напоминания** понимают «через 2 месяца» (было 2 минуты), «через 3 дня», «через 2 недели», «завтра 9.05», «14.30», «3pm». Прошедшее время («сегодня 14:00» в 15:00) — предупреждение, а не перенос на завтра. Время, написанное в поле названия, находится. Напоминание, пропущенное, пока ПК спал или Atoll был закрыт, приходит позже как «Пропущено напоминание».
+- **Будильник**: на 23:59 звонит, когда ПК проснулся в 00:01; поставленный на уже прошедшее время ждёт завтра, а не звонит сразу; звонок громче и повторяется минуту, даже при выключенных звуках островка; своя карточка с «Отложить» (5 мин) и «Выключить», вверху экрана, если островок скрыт; время, пропадающее при переводе часов, звонит в первую существующую минуту.
+- **Таймеры**: секундомер после суток показывает 25:01:01, а не 1:01:01; короткий таймер пишет «30 с прошло», а не «0 мин прошло»; таймеры не сдвигаются при переводе часов; вкладка таймера в виджете «Часы» не сбрасывает идущий Помодоро без второго нажатия; кольцо заполняется одинаково везде.
+- **Виджеты**: «Календарь» показывает ближайшую встречу, а не событие на весь день; «Месяц» переставляет точку при переносе события и подписывает дни двумя буквами (Пн, Вт…); «Напоминания» считают все предстоящие и меняют «чт 10:00» на «10:00», когда наступает четверг.
+
+## 2.3.0 beta 2 — 2026-12-01
+
+Fixes for what beta testers found in beta 1. Thank you!
+
+- **Widgets stopped changing**: the music widget kept the song it was added with, taking a shortcut out of the folder did nothing, the garland came and went. Widgets, the garland and the periodic checks waited for the island to stop moving, and a drag of the island that lost its mouse-up kept it "moving" (and redrawing) for ever — the lag that went away after switching light graphics. Such a drag now ends by itself, and nothing waits longer than 1.5 s.
+- **Music**: the song is read again every 2 seconds (Yandex Music never says it changed); a cover sent after the title is taken, not the previous song's; Telegram's position no longer runs on from the year 1601; switching players no longer flashes "Nothing is playing".
+- **Widgets**: the stopwatch shows its last lap on a small card; a widget no longer vanishes after it is moved (it could go under the desktop with a live wallpaper); opening and closing a widget no longer pushes its neighbour aside (the clock "turned into" another widget); a widget that stopped opening repairs itself.
+- **Snow**: flakes no longer freeze in the air beside the island (after a change of character); the snowfall on the desktop no longer freezes when the island's snow and frost are off.
+- **Text from a screenshot**: a line touching the edge of the selection, or with a very long word (a link), is no longer lost.
+- **The timer** keeps the time left when paused (it went back to the start).
+- **Your data**: an unreadable settings.json or notes.json is kept as a copy instead of being written over; notes are saved safely; ZIP leaves no broken archive behind, keeps empty folders, gives two files of one name two names, takes files dated before 1980, folders with a dot in the name and whole drives.
+- **Light graphics** no longer switch on for good when Atoll was closed in its first seconds (by the setup, a shutdown).
+- Smaller fixes: the Claude Code bridge keeps listening after an error, the hook log is trimmed properly, the screenshot editor says when it can't save, selecting a region at the screen's edge, CPU and GPU readings come back after a failed start, and more.
+
+### По-русски
+
+- **Виджеты переставали обновляться**: виджет музыки держал песню, с которой его добавили, «Убрать из папки» не срабатывало, гирлянда появлялась и пропадала. Виджеты, гирлянда и периодические проверки ждали, пока островок перестанет двигаться, а перетаскивание, потерявшее отпускание мыши, оставляло его «в движении» (и в постоянной перерисовке) навсегда — это и были лаги, которые проходили после переключения облегчённой графики. Теперь такое перетаскивание завершается само, и ничего не ждёт дольше 1,5 с.
+- **Музыка**: песня перечитывается каждые 2 секунды (Яндекс Музыка сама не сообщает о смене трека); обложка, пришедшая позже названия, подхватывается, а не остаётся от прошлого трека; позиция в Telegram больше не считается от 1601 года; при смене плеера не мелькает «Ничего не играет».
+- **Виджеты**: секундомер показывает последний круг на маленькой карточке; виджет больше не пропадает после перемещения (при живых обоях он мог уйти под рабочий стол); открытие и закрытие виджета больше не выталкивает соседа (часы «превращались» в другой виджет); виджет, переставший раскрываться, сам приходит в себя.
+- **Снег**: снежинки больше не застывают в воздухе рядом с островком (после смены персонажа); снегопад на рабочем столе больше не замирает при выключенных снеге на острове и инее.
+- **Текст со скриншота**: строка у края выделения или с очень длинным словом (ссылкой) больше не теряется.
+- **Таймер** на паузе сохраняет оставшееся время (раньше сбрасывался на начало).
+- **Ваши данные**: нечитаемые settings.json или notes.json сохраняются копией, а не затираются; заметки записываются безопасно; ZIP не оставляет недописанный архив, сохраняет пустые папки, даёт двум одноимённым файлам разные имена, принимает файлы с датой до 1980 года, папки с точкой в имени и целые диски.
+- **Облегчённая графика** больше не включается навсегда, если Atoll закрыли в первые секунды после запуска (установщиком, выключением ПК).
+- Мелкие исправления: мост Claude Code продолжает слушать после ошибки, лог хуков обрезается правильно, редактор скриншотов сообщает, если не смог сохранить, выделение области у края экрана, показатели процессора и видеокарты возвращаются после неудачного старта и другое.
+
+## 2.3.0 beta 1 — 2026-11-30
+
+A test version for beta testers: the New Year update and widgets of every size. Something may still be rough — please say what you notice.
+
+- **Snow.** It falls on the desktop (under your windows, only where the desktop shows) and settles on the island: when the island grows wider the snow spreads out, when it gets narrower the snow falls off its edges, shake the island and it all slides off. Two switches: snowfall on the desktop, snow on the island. Frost grows into the folded pill's ends in the cold.
+- **A garland** around the folded island (lights, tinsel, bulbs or stars), in the taskbar too.
+- **Santa hats** on every pet, right on its head, and three new pets: Ded Moroz, his reindeer and an elf.
+- **New season scenes**: sakura in spring, a sunset over the sea in summer, maple leaves in autumn, the northern lights in winter.
+- **Every widget in six sizes**: 1×1, 2×1, 1×2, 2×2, 3×2 and 2×3. Lists show more in a bigger card, simple widgets are drawn larger; month and world clock have their own small layouts.
+- **Resizing is animated**: the card springs to its new size while the content changes over; dragged by its corner, the widget takes each size as you reach it and stretches a little after your hand.
+- **Folder widget**: drop your apps, shortcuts, files or folders on it; a click opens them, right click takes one out. Small, it is a 2×2 of icons like a folder on a phone.
+- **Your own look for each widget**: a picture behind it, how round its corners are, the size and the font of its text, and a glowing edge in a colour.
+- **Widget glass over a live wallpaper** (Wallpaper Engine) shows the real wallpaper behind it, refreshed every few seconds, tinted like the island.
+- **The island moves more smoothly**: snow and garland are drawn much lighter, decorations and widgets wait while the island opens or folds, and checking the music no longer holds the island.
+- **Touches**: switching tabs, the old page slips away as the new one comes in; while music plays the island's shadow glows in the cover's colour; a press gives way right under the cursor; the content moves on the island's own spring.
+- **Fixes**: the music widget keeps a paused song and follows the player that plays; the Widgets tab fits on the screen and scrolls; sliders in Settings no longer drag the whole island; the mouse wheel no longer switches the island's tabs.
+
+### По-русски
+
+- **Снег.** Падает на рабочий стол (под окнами, только там, где виден стол) и оседает на острове: остров стал шире — снег рассыпается по новому месту, уже — падает с краёв, встряхните остров — всё осыплется. Два переключателя: снегопад на рабочем столе и снег на острове. В мороз края свёрнутого острова покрываются инеем.
+- **Гирлянда** вокруг свёрнутого острова (огоньки, мишура, лампочки или звёзды), и на панели задач тоже.
+- **Новогодние шапочки** у всех питомцев, прямо на голове, и три новых питомца: Дед Мороз, его олень и эльф.
+- **Новые сцены времён года**: сакура весной, закат над морем летом, кленовые листья осенью, северное сияние зимой.
+- **Любой виджет в шести размерах**: 1×1, 2×1, 1×2, 2×2, 3×2 и 2×3. Списки в большой карточке показывают больше, простые виджеты рисуются крупнее; у месяца и мирового времени свои маленькие варианты.
+- **Смена размера с анимацией**: карточка на пружине перетекает в новый размер, а содержимое плавно сменяется; если тянуть за уголок, виджет принимает каждый размер, как только до него дотянулись, и чуть тянется за рукой.
+- **Виджет «Папка»**: перетащите на него свои приложения, ярлыки, файлы или папки; клик открывает, правый клик убирает. Маленький — сетка 2×2 значков, как папка на телефоне.
+- **Свой вид у каждого виджета**: картинка фоном, скругление углов, размер и шрифт текста, свечение края любого цвета.
+- **Стекло виджетов на живых обоях** (Wallpaper Engine) показывает настоящие обои за ними, обновляясь раз в несколько секунд, с оттенком как у острова.
+- **Остров движется плавнее**: снег и гирлянда рисуются намного легче, украшения и виджеты ждут, пока остров раскрывается или сворачивается, а проверка музыки больше не задерживает остров.
+- **Мелочи**: при переключении вкладок старая страница уплывает, пока появляется новая; пока играет музыка, тень острова светится цветом обложки; нажатие проминает остров прямо под курсором; содержимое движется на той же пружине, что и сам остров.
+- **Исправления**: виджет музыки не теряет песню на паузе и следует за плеером, который играет; вкладка «Виджеты» помещается на экран и листается; ползунки в настройках больше не тянут весь остров; колесо мыши больше не листает вкладки острова.
+
 ## 2.2.0 — 2026-11-26
 
 - **The island never goes past the screen's edge.** Pushed against a side (or low on the screen), it used to open partly off the screen. Now it opens inward and goes back to its place when it folds; the place you chose never moves. Dragged, it gives way softly at the edge instead of sliding off.

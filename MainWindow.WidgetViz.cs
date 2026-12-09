@@ -38,6 +38,7 @@ public partial class MainWindow
 
     private void VizFrame()
     {
+        if (Morphing) return;   // the bars hold still for the moment the island moves
         float[] bands;
         if (_vizDemo != null) bands = _vizDemo();
         else { _viz.Frame(); bands = _viz.Bands; }

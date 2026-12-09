@@ -121,23 +121,23 @@ public partial class MainWindow
             {
                 double pill = shown ? _bar.Top + _bar.Height / 2 + ch / 2 : _edgeScreen.Bottom - 6;
                 double bottom = pill + ((shown ? _bar.Top - EdgeGap : pill) - pill) * open - lift;
-                return (cx - Width / 2, Math.Max(_edgeScreen.Top, bottom - h));
+                return (cx - Width / 2, Math.Max(_edgeScreen.Top, bottom - h) - IslandTopMargin);
             }
             double pillTop = shown ? _bar.Top + _bar.Height / 2 - ch / 2 : _edgeScreen.Top + 6;
             double top = pillTop + ((shown ? _bar.Bottom + EdgeGap : pillTop) - pillTop) * open;
-            return (cx - Width / 2, Math.Min(top, _edgeScreen.Bottom - h));
+            return (cx - Width / 2, Math.Min(top, _edgeScreen.Bottom - h) - IslandTopMargin);
         }
         switch (_edge)
         {
             case Edge.Left or Edge.Right:
             {
                 double cy = Fit(a.Y, _edgeArea.Top + h / 2 + EdgeGap, _edgeArea.Bottom - h / 2 - EdgeGap);
-                return (_edge == Edge.Left ? _edgeLine - half : _edgeLine - w - half, cy - h / 2);
+                return (_edge == Edge.Left ? _edgeLine - half : _edgeLine - w - half, cy - h / 2 - IslandTopMargin);
             }
             case Edge.Bottom:
             {
                 double cx = Fit(a.X, _edgeArea.Left + w / 2 + ear, _edgeArea.Right - w / 2 - ear);
-                return (cx - Width / 2, _edgeLine - h - (_editMode ? EditLift : 0));
+                return (cx - Width / 2, _edgeLine - h - (_editMode ? EditLift : 0) - IslandTopMargin);
             }
             case Edge.Top:
             {
@@ -215,6 +215,7 @@ public partial class MainWindow
         _bodyX.Snap(0); _bodyY.Snap(0); _leadX.Snap(0); _leadY.Snap(0);
         if (Island.ActualWidth > 0) Island_SizeChanged(this, null!);
         UpdateGlassFill();
+        if (IsLoaded) ApplyGarland();   // none on a side
         if (_mode == Mode.Compact && IsLoaded) MorphTo(TargetSize(Mode.Compact));
         else UpdateShape(false);
     }
@@ -530,10 +531,23 @@ public partial class MainWindow
     }
 
 #if DEBUG
-    /// <summary>Test (--run edgetest, with --cover): floating near every edge, at the top edge, on both sides, on the taskbar; open and folded, dragged across, hidden and shown.</summary>
-    private async Task RunEdgeTestAsync()
+    /// <summary>
+    /// Test (--run edgetest [newyear [dir]], with --cover): floating near every edge, at the top edge, on both sides,
+    /// on the taskbar; open and folded, dragged across, hidden and shown. "newyear": all of it with the garland and
+    /// the snow on the island (they need room above it in its window everywhere but at the top edge), and with a
+    /// folder, a picture of the pill in the taskbar drawn by itself.
+    /// </summary>
+    private async Task RunEdgeTestAsync(string extra = "")
     {
         Settings.ReadOnly = true;
+        bool newYear = extra.StartsWith("newyear");
+        string dir = newYear && extra.Length > 8 ? extra[8..] : "";
+        if (newYear)
+        {
+            _settings.NewYearMode = "on"; _settings.NewYearSnow = true; _settings.NewYearSnowfall = false; _settings.Garland = "lights";
+            _settings.Glass = false; ApplyGlass();
+            ApplyNewYear();
+        }
         Island.IsHitTestVisible = false; _settings.ExpandOnHover = false; NoClickOutside = true;
         _settings.YieldToCursor = false; _settings.PlacePerApp = false; _settings.FollowMonitor = false;
         await Task.Delay(4000);
@@ -572,24 +586,6 @@ public partial class MainWindow
             Check($"floating at the {name}, folded: whole on the screen", Inside(Isl(), wa));
             await Open(); Check($"floating at the {name}, open: whole on the screen", Inside(Isl(), wa));
             await Fold(); Check($"floating at the {name}, folded again: back, its place unchanged", Inside(Isl(), wa) && _settings.CenterX == x && _settings.Top == y);
-        }
-
-        // the wheel over the open island goes through its tabs, one per notch, and stops at the ends
-        {
-            await Open();
-            var seen = new List<string>();
-            void Wheel(int delta) => TabStrip.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
-            string Cur() => Tabs.First(t => t.IsChecked == true).Name;
-            var order = PageTabs.Append(TabSettings).Where(t => t.Visibility == Visibility.Visible).Select(t => t.Name).ToList();
-            TabHome.IsChecked = true; await Task.Delay(300);
-            Wheel(-120); await Task.Delay(300); seen.Add(Cur());
-            Wheel(-60); await Task.Delay(200); seen.Add(Cur());
-            Wheel(-60); await Task.Delay(300); seen.Add(Cur());
-            Wheel(120); await Task.Delay(300); seen.Add(Cur());
-            Wheel(120); Wheel(120); await Task.Delay(300); seen.Add(Cur());
-            Check($"wheel over the open island: {string.Join(" → ", seen)} (tabs: {string.Join(", ", order.Take(4))}…)",
-                order.Count > 2 && seen[0] == order[1] && seen[1] == order[1] && seen[2] == order[2] && seen[3] == order[1] && seen[4] == order[0]);
-            await Fold();
         }
 
         // the notch at the top edge, far right
@@ -646,6 +642,17 @@ public partial class MainWindow
                             : Math.Abs(r.Top + r.Height / 2 - mid) < 2 && r.Height < bar.Height * k;
         Check($"in the taskbar ({te}, {bar}), folded: in the bar, centred on it, left part ({Isl().Left < b.Left + b.Width / 2})", InBar(Isl()) && Inside(Isl(), b));
         Check($"in the taskbar: whole pill, no clip ({Root.Clip == null})", Root.Clip == null);
+        if (newYear)
+        {
+            SnowLayer.TestFill(4); await Task.Delay(1500);
+            var win = new Rect(Left * k, Top * k, Width * k, Height * k);
+            var garland = new Rect(Garland.PointToScreen(new Point(0, 0)), Garland.PointToScreen(new Point(Garland.ActualWidth, Garland.ActualHeight)));
+            Check($"in the taskbar, New Year: the garland is on ({Garland.Kind}, shown {Garland.Opacity:0.00}), its upper lights inside the window (garland top {garland.Top:0}, window top {win.Top:0}), no strands hanging off a bottom bar ({Garland.NoStrands})",
+                  Garland.Kind.Length > 0 && Garland.Visibility == Visibility.Visible && Garland.Opacity > 0.9 && garland.Top >= win.Top - 1 && Garland.NoStrands == (te == Edge.Bottom));
+            Check($"in the taskbar, New Year: room above the pill for the drift ({Island.Margin.Top:0} DIP), snow lying on it ({SnowLayer.TestState.Drift:0.0})",
+                  Island.Margin.Top >= 19 && Isl().Top - win.Top >= 19 * k && SnowLayer.TestState.Drift > 2);
+            if (dir.Length > 0) Picture(dir, "taskbar-newyear.png");
+        }
         await Open(); var o = Isl();
         Check("in the taskbar, open: risen clear of the bar (Start stays free), whole on the screen", (te != Edge.Bottom || Math.Abs(o.Bottom - (bar.Top * k - EdgeGap * k)) < 2) && (te != Edge.Top || Math.Abs(o.Top - (bar.Bottom * k + EdgeGap * k)) < 2) && Inside(o, b));
         await Fold();

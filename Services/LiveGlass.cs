@@ -68,7 +68,7 @@ public static class LiveGlass
         try { DwmSetWindowAttribute(h, 33, ref noRound, 4); DwmSetWindowAttribute(h, 34, ref noBorder, 4); } catch { /* older Windows: no such attribute */ }
     }
 
-    private static bool _logged;
+    private static bool _logged, _lastFailed;
 
     /// <summary>Turns the live blur behind the window on or off.</summary>
     public static void Blur(IntPtr h, bool on)
@@ -81,7 +81,7 @@ public static class LiveGlass
             Marshal.StructureToPtr(accent, p, false);
             var d = new WindowCompositionData { Attribute = 19, Data = p, Size = size };   // WCA_ACCENT_POLICY
             int ok = SetWindowCompositionAttribute(h, ref d);
-            if (!_logged || ok == 0) { _logged = true; Log.Write($"live glass: blur {(on ? "on" : "off")}, accepted={ok != 0}"); }
+            if (!_logged || (ok == 0) != _lastFailed) { _logged = true; _lastFailed = ok == 0; Log.Write($"live glass: blur {(on ? "on" : "off")}, accepted={ok != 0}"); }
         }
         catch (Exception e) { Log.Write("live glass: " + e.Message); }
         finally { Marshal.FreeHGlobal(p); }
@@ -174,6 +174,9 @@ public sealed class WindowSpring
 
     public bool Running => _running;
 
+    /// <summary>When the current glide began.</summary>
+    public DateTime Since { get; private set; }
+
     /// <summary>Stops where it is (the window closed): nothing more is done to it.</summary>
     public void Stop() { _running = false; _done = null; CompositionTargetHook(false); }
 
@@ -187,6 +190,7 @@ public sealed class WindowSpring
             _x = [_w.Left + _pad, _w.Top + _pad, _w.Width - 2 * _pad, _w.Height - 2 * _pad];
             _v = new double[4];
             _running = true;
+            Since = DateTime.UtcNow;
             _last = TimeSpan.Zero;
             CompositionTargetHook(true);
         }

@@ -122,7 +122,11 @@ public partial class MainWindow
     }
 
     /// <summary>A drag begins: the place it ends at belongs to the program in front (or is the usual one).</summary>
-    private void OnDragStarted() => _placeOwner = _settings.PlacePerApp && _settings.Attach == "" ? _frontApp : null;
+    private void OnDragStarted()
+    {
+        _placeOwner = _settings.PlacePerApp && _settings.Attach == "" ? _frontApp : null;
+        SnowLayer.Shake();   // shaken: the snow on it slides off
+    }
 
     private (double Cx, double Top) PlaceOf(string? slot) =>
         slot != null && _settings.AppPlaces.TryGetValue(slot, out var at) && at.Length == 2

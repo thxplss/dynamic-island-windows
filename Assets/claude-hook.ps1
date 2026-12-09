@@ -23,7 +23,7 @@ function Write-HookLog([string]$what) {
         $utf8 = New-Object Text.UTF8Encoding $false
         if ((Test-Path $log) -and (Get-Item $log).Length -gt 65536) {
             $text = [IO.File]::ReadAllText($log)
-            [IO.File]::WriteAllText($log, $text.Substring($text.Length - 32768), $utf8)
+            [IO.File]::WriteAllText($log, $text.Substring([Math]::Max(0, $text.Length - 32768)), $utf8)
         }
         $line = '{0:yyyy-MM-dd HH:mm:ss}  {1} {2}: {3}' -f (Get-Date), $src, $Event, $what
         [IO.File]::AppendAllText($log, $line + [Environment]::NewLine, $utf8)

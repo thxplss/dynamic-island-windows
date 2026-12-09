@@ -176,7 +176,7 @@ public static class ClaudeHooks
     private static bool HasPlanHook()
     {
         try { return Load()["hooks"] is JsonObject h && IsOurs(h["PostToolUse"]?.ToJsonString()); }
-        catch (Exception e) { Log.Write("claude hooks: read: " + e.Message); return true; }
+        catch (Exception e) { Log.Write("claude hooks: read: " + e.Message); return false; }   // unknown is not "installed"
     }
 
     public static void Uninstall()
