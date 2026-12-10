@@ -29,7 +29,9 @@
         const v = Math.min(1, Math.max(0, m.value));
         if (v > 0 && Spicetify.Player.getMute && Spicetify.Player.getMute()) Spicetify.Player.setMute(false);
         Spicetify.Player.setVolume(v);
-        report(true);
+        // getVolume() still returns the old value right after setVolume: confirm the one just set
+        last = v;
+        send({ type: 'volume', value: v, site: '', own: true });
       } else if (m.type === 'ping') send({ type: 'pong' });
     };
     ws.onclose = () => { ws = null; };
