@@ -188,6 +188,7 @@ public partial class MainWindow
         BuildThemeEditor();
         if (CheckHost.IsVisible) _ = RunSelfCheckAsync();
         DiscordSideSwitch.IsChecked = _settings.DiscordSidePill;
+        ClaudeSideSwitch.IsChecked = _settings.ClaudeSidePill;
         DiscordShowSwitch.IsChecked = _settings.ShowDiscordCall;
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;
         CaptureSwitch.IsChecked = HideFromCapture;
@@ -334,6 +335,7 @@ public partial class MainWindow
         _settings.FollowMonitor = MonitorSwitch.IsChecked == true;
         _settings.DualMonitor = DualSwitch.IsChecked == true;
         _settings.DiscordSidePill = DiscordSideSwitch.IsChecked == true;
+        _settings.ClaudeSidePill = ClaudeSideSwitch.IsChecked == true;
         _settings.ShowDiscordCall = DiscordShowSwitch.IsChecked == true;
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;
         if (HideFromCapture != (CaptureSwitch.IsChecked == true))

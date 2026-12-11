@@ -1151,6 +1151,7 @@
                     <CheckBox x:Name="LayoutSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Показывать смену раскладки"/>
                     <CheckBox x:Name="LevelsSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Показывать громкость и яркость рядом с островом"/>
                     <CheckBox x:Name="ProgressSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Копирование, распаковка и другие долгие задачи — на острове"/>
+                    <CheckBox x:Name="ClaudeSideSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Работа Claude Code — отдельным островком справа"/>
                     <CheckBox x:Name="KaraokeSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Слова песни прямо в острове (караоке)"/>
                     <CheckBox x:Name="PlayerVolumeSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Громкость — ползунком самого плеера (YouTube в браузере, Spotify)"/>
                     <TextBlock x:Name="PlayerVolumeStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"/>

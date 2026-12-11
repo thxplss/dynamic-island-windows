@@ -1316,5 +1316,7 @@
  "Не подключено: ползунок меняет громкость Spotify в микшере Windows": "Not connected: the slider changes Spotify's volume in the Windows mixer",
  "Остров раскроется: музыка, таймер, буфер, заметки, настройки.": "The island opens: music, weather, timer, clipboard, notes, settings.",
  "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Glass cards on the desktop: music, weather, clock, calendar, timer, notes, and the load of the processor, graphics card, memory, disk and network. Add them and move them around in edit mode.",
- "USB-УСТРОЙСТВА": "USB DEVICES"
+ "USB-УСТРОЙСТВА": "USB DEVICES",
+ "Работа Claude Code — отдельным островком справа": "Claude Code's work as a little island on the right",
+ "нажмите, чтобы открыть окно сессии": "click to open the session window"
 }

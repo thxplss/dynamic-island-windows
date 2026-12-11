@@ -512,12 +512,12 @@ public partial class MainWindow
             else if (s.State == SessionState.Waiting) waiting++;
         }
         // only when something changed: this runs every tick
-        var key = $"{ts?.Up}|{working}|{waiting}";
+        var key = $"{ts?.Up}|{working}|{waiting}|{_settings.ClaudeSidePill}";
         if (key == _pillStatusKey) return;
         _pillStatusKey = key;
         _pillNetDot!.Visibility = ts == null ? Visibility.Collapsed : Visibility.Visible;
         if (ts != null) _pillNetDot.Fill = ts.Up == true ? NetGreen : NetRed;
-        int n = working + waiting;
+        int n = _settings.ClaudeSidePill ? 0 : working + waiting;   // beside the island already when the side island is on
         _pillClaude!.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         _pillClaude.Text = "✳" + (n > 1 ? " " + n : "");
         _pillClaude.Foreground = waiting > 0 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x0A)) : (Brush)FindResource("ClaudeOrange");

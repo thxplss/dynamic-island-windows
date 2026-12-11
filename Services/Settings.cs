@@ -52,6 +52,8 @@ public sealed class Settings
     public bool NetAlerts { get; set; } = true;
     /// <summary>The list of Claude Code / Codex sessions on Home (working, waiting for you, done).</summary>
     public bool HomeClaude { get; set; } = true;
+    /// <summary>Claude Code's work as its own little island beside the main one (like a Discord call).</summary>
+    public bool ClaudeSidePill { get; set; } = true;
     /// <summary>The Client ID of the user's own Spotify app (not a secret): Spotify's own volume slider works through it.</summary>
     public string SpotifyClientId { get; set; } = "";
     /// <summary>The git repositories on Home: one folder per line.</summary>

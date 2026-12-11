@@ -151,6 +151,7 @@ public partial class MainWindow
         if (pick.Id != null) { icon = pick.Icon; text = pick.Text; ring = pick.Ring; ringBrush = pick.Brush; }
         UpdateLiveDots(pick.Id);
         UpdateDiscordPill();
+        UpdateClaudePill();
 
         LiveSlot.Visibility = icon != null ? Visibility.Visible : Visibility.Collapsed;
         if (icon != null)

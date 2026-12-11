@@ -52,8 +52,7 @@ public partial class MainWindow
     private void EnsureCallPill()
     {
         if (_callPill != null) return;
-        _sideLayer = new Canvas();
-        Root.Children.Add(_sideLayer);
+        if (_sideLayer == null) { _sideLayer = new Canvas(); Root.Children.Add(_sideLayer); }
 
         var icon = new TextBlock { Text = "", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 13, Foreground = Brushes.White,
                                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -125,5 +124,8 @@ public partial class MainWindow
     }
 
     /// <summary>Width the call island takes beside the main one (so the Caps Lock pill goes after it).</summary>
-    private double SideTaken => _callShown && _callPill != null ? _callPill.DesiredSize.Width + 8 : 0;
+    private double CallTaken => _callShown && _callPill != null ? _callPill.DesiredSize.Width + 8 : 0;
+
+    /// <summary>Everything the side islands take (the call, then Claude's work).</summary>
+    private double SideTaken => CallTaken + (_claudeShown && _claudePill != null ? _claudePill.DesiredSize.Width + 8 : 0);
 }
