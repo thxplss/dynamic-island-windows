@@ -1268,5 +1268,7 @@
  "КЛАВИШИ": "ATAJOS",
  "Основные": "General",
  "ЗАПУСК": "INICIO",
- "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMANDO, TRADUCCIÓN, GRABACIÓN"
+ "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMANDO, TRADUCCIÓN, GRABACIÓN",
+ "Остров раскроется: музыка, таймер, буфер, заметки, настройки.": "La isla se abre: música, tiempo, temporizador, portapapeles, notas, ajustes.",
+ "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Tarjetas de cristal en el escritorio: música, tiempo, reloj, calendario, temporizador, notas y la carga del procesador, la tarjeta gráfica, la memoria, el disco y la red. Añádelas y muévelas en el modo de edición."
 }

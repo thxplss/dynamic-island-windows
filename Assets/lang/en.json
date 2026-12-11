@@ -1313,5 +1313,8 @@
  "Spotify ответил {0}": "Spotify answered {0}",
  "Spotify сейчас нигде не играет": "Spotify is not playing anywhere now",
  "Порт {0} занят": "Port {0} is busy",
- "Не подключено: ползунок меняет громкость Spotify в микшере Windows": "Not connected: the slider changes Spotify's volume in the Windows mixer"
+ "Не подключено: ползунок меняет громкость Spotify в микшере Windows": "Not connected: the slider changes Spotify's volume in the Windows mixer",
+ "Остров раскроется: музыка, таймер, буфер, заметки, настройки.": "The island opens: music, weather, timer, clipboard, notes, settings.",
+ "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Glass cards on the desktop: music, weather, clock, calendar, timer, notes, and the load of the processor, graphics card, memory, disk and network. Add them and move them around in edit mode.",
+ "USB-УСТРОЙСТВА": "USB DEVICES"
 }

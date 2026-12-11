@@ -1268,5 +1268,7 @@
  "КЛАВИШИ": "ATALHOS",
  "Основные": "Geral",
  "ЗАПУСК": "INICIALIZAÇÃO",
- "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMANDO, TRADUÇÃO, GRAVAÇÃO"
+ "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMANDO, TRADUÇÃO, GRAVAÇÃO",
+ "Остров раскроется: музыка, таймер, буфер, заметки, настройки.": "A ilha abre-se: música, meteorologia, temporizador, área de transferência, notas, definições.",
+ "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Cartões de vidro na área de trabalho: música, meteorologia, relógio, calendário, temporizador, notas e a carga do processador, da placa gráfica, da memória, do disco e da rede. Adicione-os e mova-os no modo de edição."
 }

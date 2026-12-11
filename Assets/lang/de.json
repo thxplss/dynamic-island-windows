@@ -1268,5 +1268,7 @@
  "КЛАВИШИ": "TASTENKÜRZEL",
  "Основные": "Allgemein",
  "ЗАПУСК": "START",
- "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "BEFEHL, ÜBERSETZUNG, AUFNAHME"
+ "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "BEFEHL, ÜBERSETZUNG, AUFNAHME",
+ "Остров раскроется: музыка, таймер, буфер, заметки, настройки.": "Die Insel öffnet sich: Musik, Wetter, Timer, Zwischenablage, Notizen, Einstellungen.",
+ "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Glaskarten auf dem Desktop: Musik, Wetter, Uhr, Kalender, Timer, Notizen sowie die Auslastung von Prozessor, Grafikkarte, Speicher, Laufwerk und Netzwerk. Im Bearbeitungsmodus hinzufügen und verschieben."
 }

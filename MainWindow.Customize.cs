@@ -404,7 +404,7 @@ public partial class MainWindow
         var widgets = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Изменить виджеты"), Padding = new Thickness(14, 7, 14, 7), HorizontalAlignment = HorizontalAlignment.Left };
         widgets.Click += (_, _) => EditWidgets(true);
         IslandHost.Children.Add(SettingsTile(L.T("ВИДЖЕТЫ НА РАБОЧЕМ СТОЛЕ"),
-            SettingsHint(L.T("Стеклянные карточки на рабочем столе: музыка, погода, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.")),
+            SettingsHint(L.T("Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.")),
             widgets));
 
         // Behaviour: how soon it opens under the cursor
