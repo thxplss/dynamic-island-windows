@@ -717,17 +717,6 @@
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
-                <!-- the voice controls sit left, next to the chat choice: on the right the Claude Code buddy
-                     (on the chat window's edge) covered the voice button -->
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Margin="8,0,0,0">
-                  <Button x:Name="VoiceNameButton" Style="{StaticResource GhostPill}" Padding="10,5" Margin="0,0,6,0"
-                          ToolTip="Голос Gemini" Click="VoiceName_Click"/>
-                  <Button x:Name="VoiceAssistantButton" Style="{StaticResource GhostPill}" Content="Голос"
-                          Padding="10,5" Margin="0,0,6,0" ToolTip="Голосовой диалог Gemini Live"
-                          Click="VoiceAssistant_Click"/>
-                  <TextBlock x:Name="VoiceStatusText" Style="{StaticResource Muted}" MaxWidth="70" Margin="0,0,6,0"
-                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                   <Button x:Name="ChatSizeButton" Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE740;" ToolTip="Больше места (для входа и капчи)" Click="ChatSize_Click"/>
                   <Button Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE72C;" ToolTip="Обновить" Click="ChatReload_Click"/>
@@ -989,8 +978,6 @@
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ЗАРЯД УСТРОЙСТВ"/>
                     <TextBlock x:Name="BatteryText" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12.5" Text="Проверяю…"/>
-                    <TextBlock x:Name="PhoneHint" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11" Opacity="0.6" Cursor="Hand"
-                               Text="Телефон по Wi-Fi: нажмите, чтобы скопировать адрес" MouseLeftButtonUp="PhoneHint_Click"/>
                   </StackPanel>
                 </Border>
               </UniformGrid>
@@ -1431,19 +1418,6 @@
                 </Border>
                   </StackPanel>
                   <StackPanel Tag="ИИ-агенты|&#xE8BD;" Visibility="Collapsed">
-                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ГОЛОСОВОЙ АССИСТЕНТ · GEMINI LIVE"/>
-                    <TextBlock Text="API-ключ Gemini" Margin="0,8,0,4"/>
-                    <PasswordBox x:Name="GeminiVoiceApiKeyBox" Style="{StaticResource SoftPasswordBox}" Height="30"
-                                 PasswordChanged="GeminiVoiceApiKeyBox_Changed"/>
-                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" Margin="0,5,0,0"
-                               Text="Если поле пустое, используется GEMINI_API_KEY."/>
-                    <StackPanel Margin="0,10,0,0">
-                      <v:Scrubber x:Name="VoiceVolumeSlider" Minimum="0" Maximum="100" Step="1" ValueChanged="VoiceVolumeSlider_ValueChanged"/>
-                    </StackPanel>
-                  </StackPanel>
-                </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
                     <DockPanel>

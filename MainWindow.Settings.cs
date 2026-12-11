@@ -165,8 +165,8 @@ public partial class MainWindow
         DarkSwitch.IsChecked = _settings.DarkTheme;
         LiquidSwitch.IsChecked = _settings.LiquidWaves;
         // the scrubbers say what they set and show the value inside
-        ScaleSlider.Label = L.T("Размер острова"); LiquidSlider.Label = L.T("Сила волн"); VoiceVolumeSlider.Label = L.T("Громкость ИИ-ассистента");
-        ScaleSlider.Format = LiquidSlider.Format = VoiceVolumeSlider.Format = v => $"{v:0}%";
+        ScaleSlider.Label = L.T("Размер острова"); LiquidSlider.Label = L.T("Сила волн");
+        ScaleSlider.Format = LiquidSlider.Format = v => $"{v:0}%";
         LiquidSlider.Value = Math.Clamp(_settings.LiquidStrength, 10, 100);
         LiquidSlider.Visibility = _settings.LiquidWaves ? Visibility.Visible : Visibility.Collapsed;
         RefreshLookControls();
@@ -192,10 +192,6 @@ public partial class MainWindow
         if (CheckHost.IsVisible) _ = RunSelfCheckAsync();
         DiscordSideSwitch.IsChecked = _settings.DiscordSidePill;
         DiscordShowSwitch.IsChecked = _settings.ShowDiscordCall;
-        // only when it differs: setting it again on every refresh used to wipe a key that was being typed in
-        if (GeminiVoiceApiKeyBox.Password != _settings.GeminiVoiceApiKey && !GeminiVoiceApiKeyBox.IsKeyboardFocusWithin)
-            GeminiVoiceApiKeyBox.Password = _settings.GeminiVoiceApiKey;
-        VoiceVolumeSlider.Value = Math.Clamp(_settings.GeminiVoiceVolume, 0, 100);
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;
         CaptureSwitch.IsChecked = HideFromCapture;
         ShotModeBox.SelectedIndex = _settings.ScreenshotQuick ? 1 : 0;
@@ -500,16 +496,6 @@ public partial class MainWindow
     {
         _settings.RecordSystemAudio = RecSysSwitch.IsChecked == true;
         _settings.RecordMicrophone = RecMicSwitch.IsChecked == true;
-        _settings.Save();
-    }
-
-    /// <summary>The key is kept the moment it is pasted (spaces and quotes around it are dropped).</summary>
-    private void GeminiVoiceApiKeyBox_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_settingsLoading) return;
-        var key = GeminiVoiceApiKeyBox.Password.Trim().Trim('"', '\'').Trim();
-        if (key == _settings.GeminiVoiceApiKey) return;
-        _settings.GeminiVoiceApiKey = key;
         _settings.Save();
     }
 }

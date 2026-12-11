@@ -194,7 +194,6 @@ public partial class MainWindow : Window
         Safely("claude", InitClaude);
         Safely("recording", InitRecording);
         Safely("extras", InitExtras);
-        if (!IsSecond) Safely("phones", InitPhones);
         Safely("while away", InitWhileAway);
         if (!IsSecond) Safely("media link", InitMediaLink);
 
@@ -1606,27 +1605,6 @@ public partial class MainWindow : Window
                     Application.Current.Shutdown();
                     return;
                 }
-                if (action == "chatbuddy")   // test: the Claude Code buddy on the chat window covers none of the voice controls (with --cover)
-                {
-                    Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false; _settings.Character = "clawd"; Character.Kind = "clawd";
-                    _pinnedOpen = true; Expand();
-                    await Task.Delay(600);
-                    TabChat.IsChecked = true;   // after opening: the smart island may have picked another tab on the way
-                    await Task.Delay(3000);
-                    SetVoiceStatus("Слушаю… очень длинный статус голосового диалога");
-                    await Task.Delay(500);
-                    Rect Box(FrameworkElement e) => e.IsVisible ? e.TransformToAncestor(Root).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight)) : Rect.Empty;
-                    var buddy = Box(ChatBuddy);
-                    foreach (var (name, el) in new (string, FrameworkElement)[] { ("voice name", VoiceNameButton), ("voice", VoiceAssistantButton), ("voice status", VoiceStatusText), ("chat size", ChatSizeButton) })
-                    {
-                        var b = Box(el);
-                        Log.Write($"chatbuddy: {name} {b.Left:0}..{b.Right:0} x {b.Top:0}..{b.Bottom:0}, buddy {buddy.Left:0}..{buddy.Right:0} x {buddy.Top:0}..{buddy.Bottom:0}: {(b.IsEmpty || buddy.IsEmpty ? "NOT SHOWN" : b.IntersectsWith(buddy) ? "COVERED" : "clear")}");
-                    }
-                    // no picture: the chat page shows the user's own signed-in chat, even in a demo run
-                    Application.Current.Shutdown();
-                    return;
-                }
                 if (action == "crashtest")   // test: an error in a timer (250 times) and in a forgotten task: the island lives on, the log stays short
                 {
                     Settings.ReadOnly = true;
@@ -1694,63 +1672,6 @@ public partial class MainWindow : Window
                         Shot($"line{n}-c-1700ms");
                         Log.Write($"karaoketest: line {n} ({seen.Length} chars): target {_w.Target:0}, width over time {string.Join(" ", widths)}");
                     }
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "voicemenu")   // test: the voice menu opens whole (5 voices, nothing cut)
-                {
-                    Settings.ReadOnly = true; _settings.ExpandOnHover = false;
-                    await Task.Delay(2500);
-                    TabChat.IsChecked = true; _pinnedOpen = true; Expand();
-                    await Task.Delay(1500);
-                    VoiceName_Click(this, new RoutedEventArgs());
-                    await Task.Delay(700);
-                    var menu = VoiceNameButton.ContextMenu ?? System.Windows.Media.VisualTreeHelper.GetParent(VoiceNameButton) as object as System.Windows.Controls.ContextMenu;
-                    foreach (var w in PresentationSource.CurrentSources.OfType<System.Windows.Interop.HwndSource>())
-                        if (w.RootVisual is FrameworkElement fe && fe.GetType().Name.Contains("Popup"))
-                        {
-                            var items = 0; double h = 0;
-                            void Walk(System.Windows.DependencyObject d) { for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++) { var c = System.Windows.Media.VisualTreeHelper.GetChild(d, i); if (c is System.Windows.Controls.MenuItem mi && mi.IsVisible) { items++; h += mi.ActualHeight; } Walk(c); } }
-                            Walk(fe);
-                            Log.Write($"voicemenu: pop-up {fe.ActualWidth:0}x{fe.ActualHeight:0}, visible items {items}, items height {h:0}");
-                        }
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "geminitest")   // test: a Gemini Live session with the key from GEMINI_API_KEY (this process only); never logs the key
-                {
-                    Settings.ReadOnly = true;
-                    var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? "";
-                    string Clean(string t) => key.Length > 0 ? t.Replace(key, "<key>") : t;
-                    var live = new GeminiLiveVoice(key, "Kore");
-                    live.SetOutputVolume(0);   // silent: the test must not talk out loud
-                    live.StatusChanged += st => Log.Write("geminitest: status " + st);
-                    live.UserTranscribed += t => Log.Write("geminitest: heard " + t);
-                    live.Failed += ex => Log.Write("geminitest: failed " + ex.GetType().Name + ": " + Clean(ex.Message));
-                    try
-                    {
-                        var sw = System.Diagnostics.Stopwatch.StartNew();
-                        await live.StartAsync();
-                        Log.Write($"geminitest: setup complete in {sw.ElapsedMilliseconds} ms");
-                        await live.SendTextAsync("Скажи одно короткое предложение: проверка связи.");
-                        for (int i = 0; i < 30 && live.AudioBytesReceived == 0; i++) await Task.Delay(500);
-                        await Task.Delay(3000);
-                        Log.Write($"geminitest: audio received {live.AudioBytesReceived} bytes");
-                    }
-                    catch (Exception ex) { Log.Write("geminitest: start failed " + ex.GetType().Name + ": " + Clean(ex.Message) + (ex.InnerException != null ? " / " + Clean(ex.InnerException.Message) : "") + " -> shown: " + GeminiLiveVoice.Explain(ex, key)); }
-                    await live.StopAsync();
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "keyfieldtest")   // test: a pasted key is kept at once and a settings refresh does not wipe it
-                {
-                    Settings.ReadOnly = true;
-                    await Task.Delay(2000);
-                    _settings.GeminiVoiceApiKey = "";
-                    GeminiVoiceApiKeyBox.Password = "  \"AIzaTESTTESTTESTTEST\"  ";
-                    bool saved = _settings.GeminiVoiceApiKey == "AIzaTESTTESTTESTTEST";
-                    RefreshSettingsPage();
-                    Log.Write($"keyfieldtest: kept at once={saved}, after refresh field kept={GeminiVoiceApiKeyBox.Password.Length > 0}, setting={_settings.GeminiVoiceApiKey.Length} chars");
                     Application.Current.Shutdown();
                     return;
                 }
@@ -3490,7 +3411,6 @@ public partial class MainWindow : Window
         StartupGuard.Done();
         FocusMode.End(); // never leave Windows notifications switched off
         _fps.Dispose();
-        PhoneBattery.Stop();
         ShutdownControlCenter(); // taskbar and desktop icons come back
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         if (_recording.IsRecording) _recording.Stop();
