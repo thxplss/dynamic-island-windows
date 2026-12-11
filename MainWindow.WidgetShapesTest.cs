@@ -43,7 +43,6 @@ public partial class MainWindow
         // ---- every widget in every shape. Nothing of the user's own in the pictures: no clipboard, no reminders, demo
         // to-dos and weather; notes and the process list are left out, and the calendars too if events remain
         _clips.Clear(); _settings.Reminders.Clear(); _settings.WidgetTodos = [.. DemoTodos];
-        _weatherFrozen = true; _lastWeather = DemoWeather(DateTime.Now, DateTime.Now);
         var skip = new HashSet<string> { "notes", "top" };
         if (_calendar.Upcoming(31).Count > 0) { skip.Add("calendar"); skip.Add("month"); skip.Add("reminders"); }
         Log.Write("widgetshapes: left out of the pictures: " + string.Join(", ", skip));

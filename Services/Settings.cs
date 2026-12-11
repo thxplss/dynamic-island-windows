@@ -40,9 +40,6 @@ public sealed class Settings
     /// <summary>The settings of this run, read on first use (tests never read the user's file).</summary>
     public static Settings Current => _current.Value;
 
-    // weather
-    public string City { get; set; } = "";
-
     // position: island centre X and window top, in DIPs (null = top centre of primary screen)
     public double? CenterX { get; set; }
     public double? Top { get; set; }
@@ -106,8 +103,8 @@ public sealed class Settings
     public int PillExtra { get; set; }
     /// <summary>The middle of the idle pill: "time", "timedate" or "date".</summary>
     public string PillClock { get; set; } = "time";
-    /// <summary>The right side of the idle pill: "weather", "battery" or "none".</summary>
-    public string PillRight { get; set; } = "weather";
+    /// <summary>The right side of the idle pill: "battery" or "none".</summary>
+    public string PillRight { get; set; } = "none";
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
     public List<string> HiddenTabs { get; set; } = [];
@@ -222,8 +219,6 @@ public sealed class Settings
     public bool WidgetsOnTop { get; set; }
     /// <summary>The tray's "pause": widgets stop animating and polling until resumed.</summary>
     public bool WidgetsPaused { get; set; }
-    /// <summary>The weather widget's slow background (mist, drops, snow, a warm glare).</summary>
-    public bool WeatherAtmosphere { get; set; } = true;
     /// <summary>The note on the note widget (by when it was made; null = the newest).</summary>
     public DateTime? StickyNote { get; set; }
     /// <summary>The photo widget: "folder", "single" or "thisday"; its folder ("" = Pictures) or file; slideshow settings.</summary>
@@ -260,7 +255,6 @@ public sealed class Settings
     // Home tab, "build it yourself"
     public bool HomeActions { get; set; } = true;
     public bool HomeMusic { get; set; } = true;
-    public bool HomeWeather { get; set; } = true;
     public List<string> Actions { get; set; } =
         ["region", "full", "ocr", "qr", "picker", "cleantext", "record", "command"];
 

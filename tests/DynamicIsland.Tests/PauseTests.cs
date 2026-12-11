@@ -43,18 +43,3 @@ public class WidgetPauseTests
     [Fact]
     public void AnEmptyWidgetIsNeverCovered() => Assert.False(WidgetPause.Covered(new PxRect(5, 5, 5, 5), [new PxRect(0, 0, 100, 100)]));
 }
-
-public class AtmosphereTests
-{
-    [Theory]
-    [InlineData(45, true, WeatherAtmosphere.Kind.Mist)]
-    [InlineData(61, true, WeatherAtmosphere.Kind.Rain)]
-    [InlineData(81, false, WeatherAtmosphere.Kind.Rain)]
-    [InlineData(95, true, WeatherAtmosphere.Kind.Rain)]
-    [InlineData(73, true, WeatherAtmosphere.Kind.Snow)]
-    [InlineData(86, false, WeatherAtmosphere.Kind.Snow)]
-    [InlineData(0, true, WeatherAtmosphere.Kind.Glare)]
-    [InlineData(0, false, WeatherAtmosphere.Kind.None)]   // no sun at night
-    [InlineData(3, true, WeatherAtmosphere.Kind.None)]    // overcast: nothing moves
-    public void KindByWeather(int code, bool day, WeatherAtmosphere.Kind kind) => Assert.Equal(kind, WeatherAtmosphere.For(code, day));
-}

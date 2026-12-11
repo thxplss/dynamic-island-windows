@@ -344,10 +344,6 @@ public partial class MainWindow
         Caption("home");
         await W(2.5);
 
-        // 4. weather
-        TabWeather.IsChecked = true;
-        Caption("weather");
-        await W(2.5);
 
         // 5. back to the pill: a timer, then a notification
         _pinnedOpen = false;

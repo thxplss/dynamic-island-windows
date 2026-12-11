@@ -27,19 +27,19 @@ public class SettingsTests : IDisposable
     [Fact]
     public void SaveGoesThroughATempFileAndLeavesNoneBehind()
     {
-        var s = new Settings { City = "Одесса" };
+        var s = new Settings { Font = "Одесса" };
         s.Save();
         Assert.True(File.Exists(Settings.FilePath));
         Assert.False(File.Exists(Settings.FilePath + ".tmp"));
-        Assert.Equal("Одесса", Settings.Load().City);
+        Assert.Equal("Одесса", Settings.Load().Font);
     }
 
     [Fact]
     public void ALeftoverTempFileDoesNotStopTheNextSave()
     {
         File.WriteAllText(Settings.FilePath + ".tmp", "{ half written");
-        new Settings { City = "Kyiv" }.Save();
-        Assert.Equal("Kyiv", Settings.Load().City);
+        new Settings { Font = "Kyiv" }.Save();
+        Assert.Equal("Kyiv", Settings.Load().Font);
         Assert.False(File.Exists(Settings.FilePath + ".tmp"));
     }
 
@@ -68,11 +68,11 @@ public class SettingsTests : IDisposable
         var s = new Settings { Karaoke = true, Roundness = 40 };
         s.EnterSafeMode();
         Assert.False(s.Karaoke);
-        s.City = "Lviv";   // changed during the safe run: kept
+        s.Font = "Lviv";   // changed during the safe run: kept
         s.Save();
         var back = Settings.Load();
         Assert.True(back.Karaoke);
         Assert.Equal(40, back.Roundness);
-        Assert.Equal("Lviv", back.City);
+        Assert.Equal("Lviv", back.Font);
     }
 }

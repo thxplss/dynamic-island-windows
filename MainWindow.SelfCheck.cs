@@ -114,16 +114,6 @@ public partial class MainWindow
             ? new(L.T("Музыка"), CheckState.Ok, _lastMedia != null ? L.F("Вижу плеер: {0}", Shorten(_lastMedia.Title ?? "", 40)) : L.T("Работает. Включите музыку в любом плеере или браузере — она появится на острове."))
             : new(L.T("Музыка"), CheckState.Bad, L.T("Windows не отдаёт сведения о музыке. Обычно помогает перезапуск Atoll или компьютера.")));
 
-        // weather
-        if (string.IsNullOrWhiteSpace(_settings.City))
-            rows.Add(new(L.T("Погода"), CheckState.Off, L.T("Город не указан."), L.T("Указать город"), () => OpenTab(TabWeather)));
-        else if (_weatherFailures > 0)
-            rows.Add(new(L.T("Погода"), CheckState.Bad, L.T("Нет связи с сервисами погоды. Проверьте интернет; Atoll сам повторяет попытки."), L.T("Обновить"), () => _ = RefreshWeatherAsync()));
-        else if (!_weatherLoaded)
-            rows.Add(new(L.T("Погода"), CheckState.Warn, L.T("Ещё не загружена."), L.T("Обновить"), () => _ = RefreshWeatherAsync()));
-        else
-            rows.Add(new(L.T("Погода"), CheckState.Ok, _weather.Source.Length > 0 ? L.F("Обновляется. Источник: {0}", _weather.Source) : L.T("Обновляется.")));
-
         // glass
         if (_settings.Glass && !Lite && MagCapture.CrashedBefore && _excluded != true)
             rows.Add(new(L.T("Матовое стекло"), CheckState.Warn,

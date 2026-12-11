@@ -131,10 +131,6 @@ public partial class MainWindow
                     TabHome.IsChecked = true;
                     break;
 
-                case "weather":
-                    TabWeather.IsChecked = true;
-                    break;
-
                 case "live":
                     _pinnedOpen = false;
                     SetMode(Mode.Compact);

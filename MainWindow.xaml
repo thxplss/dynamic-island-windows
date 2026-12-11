@@ -165,12 +165,7 @@
                     Margin="0,0,6,0" Visibility="Collapsed">
               <TextBlock x:Name="UnreadText" FontSize="10.5" FontWeight="SemiBold" Foreground="White"/>
             </Border>
-          <Grid VerticalAlignment="Center">
-            <StackPanel x:Name="CompactWeather" Orientation="Horizontal">
-              <TextBlock x:Name="CompactWeatherIcon" FontFamily="{StaticResource SymbolFont}" FontSize="13"
-                         Foreground="{DynamicResource Warm}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-              <TextBlock x:Name="CompactTemp" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            </StackPanel>
+          <Grid x:Name="CompactRight" VerticalAlignment="Center">
             <StackPanel x:Name="EqBars" Orientation="Horizontal" Visibility="Collapsed" Height="16">
               <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
               <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
@@ -280,7 +275,6 @@
             <v:RubberStack.RenderTransform><TranslateTransform x:Name="TabStripShift"/></v:RubberStack.RenderTransform>
             <RadioButton x:Name="TabHome" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Главная" Tag="&#xE80F;" IsChecked="True" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabMusic" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Музыка" Tag="&#xE8D6;" Checked="Tab_Checked"/>
-            <RadioButton x:Name="TabWeather" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Погода" Tag="&#xE706;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabChat" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Чат" Tag="&#xE8BD;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabTimer" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Таймер" Tag="&#xE916;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabClip" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Буфер" Tag="&#xE77F;" Checked="Tab_Checked"/>
@@ -335,22 +329,6 @@
                       <Button Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="13" Content="&#xE892;" Click="Prev_Click"/>
                       <Button x:Name="HomePlay" Style="{StaticResource IconButton}" Width="34" Height="34" FontSize="15" Content="&#xE768;" Click="PlayPause_Click"/>
                       <Button Style="{StaticResource IconButton}" Width="32" Height="32" FontSize="13" Content="&#xE893;" Click="Next_Click"/>
-                    </StackPanel>
-                  </Grid>
-                </Border>
-
-                <Border x:Name="HomeWeather" Grid.Column="1" Style="{StaticResource Tile}" Width="176" Margin="8,0,0,0"
-                        Padding="12,10" Cursor="Hand" MouseLeftButtonUp="HomeWeather_Click">
-                  <Grid>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto"/>
-                      <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="HomeWIcon" FontFamily="{StaticResource SymbolFont}" FontSize="24"
-                               Foreground="{DynamicResource Warm}" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                      <TextBlock x:Name="HomeWTemp" Text="—" FontSize="18" FontFamily="{StaticResource DisplayFont}"/>
-                      <TextBlock x:Name="HomeWDesc" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Text="Укажите город"/>
                     </StackPanel>
                   </Grid>
                 </Border>
@@ -548,160 +526,6 @@
                 </Grid>
               </Border>
             </StackPanel>
-
-            <!-- ======== WEATHER ======== -->
-            <Grid x:Name="WeatherPage" Width="680" Visibility="Collapsed">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-              </Grid.RowDefinitions>
-
-              <DockPanel Margin="2,0,0,10">
-                <TextBlock Text="Город" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBox x:Name="CityBox" Style="{StaticResource SoftBox}" Width="180" Height="30" KeyDown="CityBox_KeyDown"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" FontSize="13" Width="30" Height="30"
-                        Margin="6,0,0,0" ToolTip="Обновить" Click="RefreshWeather_Click"/>
-                <TextBlock x:Name="WeatherStatus" Style="{StaticResource Muted}" VerticalAlignment="Center"
-                           Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
-              </DockPanel>
-
-              <UniformGrid Grid.Row="1" Columns="4" Rows="2">
-                <!-- now -->
-                <Border Style="{StaticResource Tile}" Margin="0,0,5,5" Height="124">
-                  <StackPanel>
-                    <TextBlock x:Name="NowPlace" Style="{StaticResource Caption}" Text="СЕЙЧАС" TextTrimming="CharacterEllipsis"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                      <TextBlock x:Name="NowIcon" FontFamily="{StaticResource SymbolFont}" FontSize="22"
-                                 Foreground="{DynamicResource Warm}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                      <TextBlock x:Name="NowTemp" Text="—" FontSize="30" FontWeight="Light" FontFamily="{StaticResource DisplayFont}"/>
-                    </StackPanel>
-                    <TextBlock x:Name="NowDesc" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="NowFeels" Style="{StaticResource Muted}" FontSize="11" Margin="0,2,0,0"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- wind -->
-                <Border Style="{StaticResource Tile}" Margin="5,0,5,5" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ВЕТЕР"/>
-                    <Grid Margin="0,6,0,0">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                      </Grid.ColumnDefinitions>
-                      <Grid Width="62" Height="62">
-                        <Ellipse Stroke="{DynamicResource TrackBg}" StrokeThickness="2"/>
-                        <TextBlock Text="С" FontSize="8.5" Foreground="{DynamicResource Fg3}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,3,0,0"/>
-                        <TextBlock Text="Ю" FontSize="8.5" Foreground="{DynamicResource Fg3}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
-                        <Path Data="M 31,9 L 35.5,26 L 31,23 L 26.5,26 Z M 30.2,23 L 31.8,23 L 31.8,53 L 30.2,53 Z"
-                              Fill="{DynamicResource Fg}" RenderTransformOrigin="0.5,0.5">
-                          <Path.RenderTransform>
-                            <RotateTransform x:Name="WindArrow"/>
-                          </Path.RenderTransform>
-                        </Path>
-                      </Grid>
-                      <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="WindSpeed" Text="—" FontSize="17" FontFamily="{StaticResource DisplayFont}"/>
-                        <TextBlock x:Name="WindDir" Style="{StaticResource Muted}" FontSize="11"/>
-                      </StackPanel>
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <!-- humidity -->
-                <Border Style="{StaticResource Tile}" Margin="5,0,5,5" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ВЛАЖНОСТЬ"/>
-                    <TextBlock x:Name="HumidityText" Text="—" FontSize="26" FontFamily="{StaticResource DisplayFont}" Margin="0,6,0,10"/>
-                    <Grid Height="6">
-                      <Border Background="{DynamicResource TrackBg}" CornerRadius="3"/>
-                      <Border Background="#64D2FF" CornerRadius="3" RenderTransformOrigin="0,0.5">
-                        <Border.RenderTransform>
-                          <ScaleTransform x:Name="HumidityScale" ScaleX="0"/>
-                        </Border.RenderTransform>
-                      </Border>
-                    </Grid>
-                    <TextBlock x:Name="DewText" Style="{StaticResource Muted}" FontSize="11" Margin="0,8,0,0"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- pressure -->
-                <Border Style="{StaticResource Tile}" Margin="5,0,0,5" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ДАВЛЕНИЕ"/>
-                    <Grid Width="78" Height="50" Margin="0,8,0,0" HorizontalAlignment="Left">
-                      <Path x:Name="PressureArcBg" Stroke="{DynamicResource TrackBg}" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                      <Path x:Name="PressureArc" Stroke="{DynamicResource Fg}" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                      <TextBlock x:Name="PressureText" Text="—" FontSize="17" FontFamily="{StaticResource DisplayFont}"
-                                 HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
-                    </Grid>
-                    <TextBlock Text="мм рт. ст." Style="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- sun -->
-                <Border Style="{StaticResource Tile}" Margin="0,5,5,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="СОЛНЦЕ"/>
-                    <Canvas Width="120" Height="44" Margin="0,8,0,0" HorizontalAlignment="Left">
-                      <Path Data="M 4,40 Q 60,-18 116,40" Stroke="{DynamicResource TrackBg}" StrokeThickness="2" StrokeDashArray="2 2"/>
-                      <Line X1="0" X2="120" Y1="40" Y2="40" Stroke="{DynamicResource TrackBg}" StrokeThickness="1"/>
-                      <Ellipse x:Name="SunDot" Width="12" Height="12" Fill="{DynamicResource Warm}">
-                        <Ellipse.Effect>
-                          <DropShadowEffect Color="#FFD60A" BlurRadius="10" ShadowDepth="0" Opacity="0.9"/>
-                        </Ellipse.Effect>
-                      </Ellipse>
-                    </Canvas>
-                    <Grid Margin="0,6,0,0">
-                      <TextBlock x:Name="SunriseText" Style="{StaticResource Muted}" FontSize="11"/>
-                      <TextBlock x:Name="SunsetText" Style="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Right"/>
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <!-- uv -->
-                <Border Style="{StaticResource Tile}" Margin="5,5,5,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="УФ-ИНДЕКС"/>
-                    <TextBlock x:Name="UvText" Text="—" FontSize="26" FontFamily="{StaticResource DisplayFont}" Margin="0,6,0,0"/>
-                    <TextBlock x:Name="UvDesc" Style="{StaticResource Muted}" FontSize="11"/>
-                    <Grid Height="6" Margin="0,10,0,0">
-                      <Border CornerRadius="3">
-                        <Border.Background>
-                          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#30D158" Offset="0"/>
-                            <GradientStop Color="#FFD60A" Offset="0.3"/>
-                            <GradientStop Color="#FF9F0A" Offset="0.55"/>
-                            <GradientStop Color="#FF453A" Offset="0.8"/>
-                            <GradientStop Color="#BF5AF2" Offset="1"/>
-                          </LinearGradientBrush>
-                        </Border.Background>
-                      </Border>
-                      <Canvas>
-                        <Ellipse x:Name="UvMarker" Width="10" Height="10" Fill="White" Stroke="Black" StrokeThickness="1" Canvas.Top="-2"/>
-                      </Canvas>
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <!-- precipitation -->
-                <Border Style="{StaticResource Tile}" Margin="5,5,5,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ОСАДКИ"/>
-                    <TextBlock x:Name="PrecipText" Text="—" FontSize="26" FontFamily="{StaticResource DisplayFont}" Margin="0,6,0,0"/>
-                    <TextBlock x:Name="PrecipDesc" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- hourly -->
-                <Border Style="{StaticResource Tile}" Margin="5,5,0,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ПО ЧАСАМ"/>
-                    <UniformGrid x:Name="HoursPanel" Rows="1" Margin="0,8,0,0"/>
-                  </StackPanel>
-                </Border>
-              </UniformGrid>
-            </Grid>
 
             <!-- ======== CHAT ======== -->
             <Grid x:Name="ChatPage" Width="640" Visibility="Collapsed">
@@ -1217,7 +1041,6 @@
                     <WrapPanel>
                       <CheckBox x:Name="HomeActionsChip" Style="{StaticResource ChipToggle}" Content="Быстрые действия" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeMusicChip" Style="{StaticResource ChipToggle}" Content="Музыка" Click="HomeLayout_Click"/>
-                      <CheckBox x:Name="HomeWeatherChip" Style="{StaticResource ChipToggle}" Content="Погода" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeAppsChip" Style="{StaticResource ChipToggle}" Content="Приложения" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeNetChip" Style="{StaticResource ChipToggle}" Content="Сеть" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeClaudeChip" Style="{StaticResource ChipToggle}" Content="Сессии Claude" Click="HomeLayout_Click"/>

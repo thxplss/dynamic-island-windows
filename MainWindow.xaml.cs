@@ -222,7 +222,7 @@ public partial class MainWindow : Window
             {
                 var tab = args[i + 1] switch
                 {
-                    "music" => TabMusic, "weather" => TabWeather, "chat" => TabChat,
+                    "music" => TabMusic, "chat" => TabChat,
                     "timer" => TabTimer, "clip" => TabClip, "notes" => TabNotes,
                     "calendar" => TabCalendar, "system" => TabSystem, "widgets" => TabWidgets,
                     "settings" => TabSettings, _ => TabHome,
@@ -286,26 +286,6 @@ public partial class MainWindow : Window
                     Log.Write("glass: folded again: " + State());
                     await Task.Delay(5000);
                     Log.Write("glass: folded, 6 s later: " + State());
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "weathertest")   // test: the weather fallbacks for places Open-Meteo can't serve
-                {
-                    Settings.ReadOnly = true;
-                    foreach (var fb in new[] { false, true })
-                        foreach (var city in new[] { "Москва", "Новозыбков", "Kyiv" })
-                        {
-                            var ws = new WeatherService { TestFallback = fb };
-                            try
-                            {
-                                var place = await ws.ResolveAsync(city);
-                                if (place == null) { Log.Write($"weathertest: fallback={fb} {city}: not found"); continue; }
-                                var w = await ws.GetAsync(place);
-                                Log.Write($"weathertest: fallback={fb} {city} -> {place.Name} ({place.Lat:0.00},{place.Lon:0.00}) via {ws.Source}: {w.Temp:0.0}° feels {w.FeelsLike:0.0}°, {WeatherService.Describe(w.Code)}, min {w.Min:0} max {w.Max:0}, wind {w.WindSpeed:0.0}, hum {w.Humidity:0}, press {w.PressureMm:0}, sun {w.Sunrise:HH:mm}-{w.Sunset:HH:mm}, hours {w.Hours.Count} first {w.Hours.FirstOrDefault()?.Time:HH:mm} {w.Hours.FirstOrDefault()?.Temp:0}°");
-                            }
-                            catch (Exception e) { Log.Write($"weathertest: fallback={fb} {city}: {e.Message}"); }
-                            await Task.Delay(1100);   // OpenStreetMap: at most one request a second
-                        }
                     Application.Current.Shutdown();
                     return;
                 }
@@ -468,7 +448,7 @@ public partial class MainWindow : Window
                     ResetPillSize(); ExitEditMode(); await Task.Delay(800);
                     _settings.PillClock = "timedate"; _settings.PillRight = "battery"; OnTick(); UpdatePillRight();
                     await Task.Delay(900); Shot("3-pill-date-battery");
-                    _settings.PillClock = "time"; _settings.PillRight = "weather";
+                    _settings.PillClock = "time"; _settings.PillRight = "battery";
                     await DemoCommand("layoutpage"); await Task.Delay(1800); Shot("4-layout");
                     _settings.TabOrder = ["TabHome", "TabNotes", "TabMusic", "TabTimer", "TabClip", "TabSystem"]; _settings.HiddenTabs = ["TabChat", "TabCalendar", "TabWeather"];
                     ApplyTabLayout();
@@ -1336,7 +1316,7 @@ public partial class MainWindow : Window
                     }
                     // which edge leads: sample both edges 60 ms into a move to the right
                     var s1 = TabStrip.TestState;
-                    TabWeather.IsChecked = true; await Task.Delay(60);
+                    TabChat.IsChecked = true; await Task.Delay(60);
                     var s2 = TabStrip.TestState;
                     Log.Write($"rubbertest: 60 ms into a move right: leading (right) edge went {s2.To - s1.To:0.0} px, trailing (left) edge {s2.From - s1.From:0.0} px");
                     await Task.Delay(1500);
@@ -1634,9 +1614,8 @@ public partial class MainWindow : Window
                     _wallpaper.Override = wall;
                     _wallpaper.BlurPx = _settings.GlassBlur;
                     _wallpaper.Rebuild();
-                    bool gridMode = mode.StartsWith("grid"), musicMode = mode is "music" or "viz" or "lyrics" or "eq", weatherMode = mode == "weather", clockMode = mode == "clock", photosMode = mode == "photos", budgetMode = mode == "budget", notesMode = mode == "notes", systemMode = mode == "system";
-                    if (musicMode || weatherMode || clockMode || photosMode || budgetMode || notesMode || systemMode) _forceGlass = Views.GlassKind.Image;
-                    if (weatherMode) { _weatherFrozen = true; _lastWeather = DemoWeather(DateTime.Now, DateTime.Now); }
+                    bool gridMode = mode.StartsWith("grid"), musicMode = mode is "music" or "viz" or "lyrics" or "eq", clockMode = mode == "clock", photosMode = mode == "photos", budgetMode = mode == "budget", notesMode = mode == "notes", systemMode = mode == "system";
+                    if (musicMode || clockMode || photosMode || budgetMode || notesMode || systemMode) _forceGlass = Views.GlassKind.Image;
                     if (gridMode) { Spec = GridLayout.Get(mode[4..]); _forceGlass = Views.GlassKind.Image; }
                     if (mode == "live") _forceGlass = Views.GlassKind.Live;
                     if (mode == "solid") _forceGlass = Views.GlassKind.Solid;
@@ -1662,7 +1641,7 @@ public partial class MainWindow : Window
                     _settings.WidgetPlaces["clock"] = [x0 + c0 * Step, hillY];
                     _settings.WidgetPlaces["todo"] = [x0 + (c0 + 1) * Step, hillY];
                     _settings.WidgetPlaces["weather"] = [x0 + c0 * Step, hillY + Step];
-                    var ids = new List<string> { "clock", "todo", "weather" };
+                    var ids = new List<string> { "clock", "todo", "month" };
                     if (gridMode)
                     {
                         // a home screen: two small, two medium, one large, on the grid of the variant
@@ -1676,12 +1655,12 @@ public partial class MainWindow : Window
                         _settings.WidgetPlaces["todo"] = [Cell(2, 2).X, Cell(2, 2).Y];
                         _settings.WidgetPlaces["month"] = [Cell(6, 0).X, Cell(6, 0).Y];
                         _settings.WidgetSizeOf["month"] = "L";
-                        ids = ["clock", "calendar", "weather", "todo", "month"];
+                        ids = ["clock", "calendar", "todo", "month"];
                     }
                     // music: the same widget in its three sizes is shown as three separate windows of one id at a time,
                     // so it is added, shot and rebuilt per size below
                     if (musicMode) ids = ["music"];
-                    if (weatherMode || clockMode || photosMode || budgetMode || notesMode || systemMode) ids = [];
+                    if (clockMode || photosMode || budgetMode || notesMode || systemMode) ids = [];
                     foreach (var id in ids) AddWidget(id, pop: false);
                     _widgetTimer.Start();
                     foreach (var w in _widgets.Values) w.Front = true;   // above the test backdrop
@@ -2045,12 +2024,9 @@ public partial class MainWindow : Window
                     if (budgetMode)
                     {
                         // a usual desktop: a clock, the weather (rain), photos, music (paused); made-up data only
-                        _weatherFrozen = true;
                         _photoDemoFolder = System.IO.Path.Combine(dir, "demo-photos");
                         _photoDemoDates = MakeDemoPhotos(_photoDemoFolder);
                         _settings.PhotoMode = "folder";
-                        var rainy = DemoWeather(DateTime.Now, DateTime.Now);
-                        _lastWeather = rainy with { Code = 61 };
                         _lastMedia = new MediaSnapshot("Ночной город", "Demo Artist", "Spotify", "Spotify.exe", null, false, TimeSpan.FromSeconds(84), DateTimeOffset.Now, TimeSpan.FromSeconds(213));
                         var g = Grids()[0].Grid;
                         int gc = Math.Max(0, g.Cols / 2 - 6);
@@ -2066,7 +2042,7 @@ public partial class MainWindow : Window
                         {
                             foreach (var w in shown) w.Close();
                             shown.Clear(); _widgets.Clear(); _widgetUpdaters.Clear();
-                            Put("clock", "S", 0, 0); Put("weather", "M", 2, 0); Put("photos", "S", 6, 0); Put("music", "M", 0, 2);
+                            Put("clock", "S", 0, 0); Put("calendar", "M", 2, 0); Put("photos", "S", 6, 0); Put("music", "M", 0, 2);
                             TickWidgets();
                         }
                         async Task<double> Measure(int ms)
@@ -2086,7 +2062,7 @@ public partial class MainWindow : Window
                         await Task.Delay(15000);   // the start's own work (wallpaper caches, first layout) is over
                         double none = await Measure(15000);
                         string memNone = Memory();
-                        _settings.ClockSweep = true; _settings.WeatherAtmosphere = true; _settings.PhotoKenBurns = true;
+                        _settings.ClockSweep = true; _settings.PhotoKenBurns = true;
                         Layout();
                         _widgetTimer.Start();
                         await Task.Delay(3000);
@@ -2094,12 +2070,10 @@ public partial class MainWindow : Window
                         double defaults = await Measure(15000);
                         string mem = Memory();
                         // snow, for the picture
-                        _lastWeather = rainy with { Code = 73, Temp = -2 };
                         TickWidgets();
                         await Task.Delay(1500);
                         await Shot(wallName + "-budget-snow");
-                        _lastWeather = rainy with { Code = 61 };
-                        _settings.ClockSweep = false; _settings.WeatherAtmosphere = false;
+                        _settings.ClockSweep = false;
                         Layout();
                         await Task.Delay(2000);
                         double calm = await Measure(15000);
@@ -2233,36 +2207,6 @@ public partial class MainWindow : Window
                         Application.Current.Shutdown();
                         return;
                     }
-                    if (weatherMode)
-                    {
-                        // S, M and L side by side, then the same an hour without network (marked with its time)
-                        var g = Grids()[0].Grid;
-                        int gc = Math.Max(0, g.Cols / 2 - 6);
-                        var shown = new List<Views.DesktopWidgetWindow>();
-                        foreach (var (letter, col) in new[] { ("S", 0), ("M", 2), ("L", 6) })
-                        {
-                            _settings.WidgetSizeOf["weather"] = letter;
-                            _settings.WidgetPlaces["weather"] = [g.X0 + (gc + col) * Step, g.Y0 + Step];
-                            ShowWidget("weather");
-                            var w = _widgets["weather"]; _widgets.Remove("weather"); _widgets["weather_" + letter] = w;
-                            _widgetUpdaters["weather_" + letter] = _widgetUpdaters["weather"]; _widgetUpdaters.Remove("weather");
-                            shown.Add(w); w.Front = true; UpdateWidgetGlass(w);
-                        }
-                        _widgetTimer.Start();
-                        TickWidgets();
-                        await Task.Delay(1500);
-                        await Shot(wallName + "-weather-sizes");
-                        Log.Write("weather test: advice = " + WeatherAdvice.Build(_lastWeather!, _lastWeather!.PlaceNow));
-                        _lastWeather = DemoWeather(DateTime.Now, DateTime.Now.AddHours(-3));
-                        TickWidgets();
-                        await Task.Delay(800);
-                        await Shot(wallName + "-weather-offline");
-                        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "finished.txt"), "ok");
-                        foreach (var w in shown) w.Close();
-                        backdrop.Close();
-                        Application.Current.Shutdown();
-                        return;
-                    }
                     if (gridMode)
                     {
                         await Shot(wallName + "-" + mode + "-layout");
@@ -2360,7 +2304,7 @@ public partial class MainWindow : Window
                     foreach (var (id, w) in _widgets) GlassShot(w, "w-" + id);
                     Log.Write("widgettest: shot all");
                     // opened widgets
-                    foreach (var id in new[] { "music", "weather", "month", "todo", "notes", "system", "timer", "worldclock", "stopwatch", "photos", "countdown", "launcher", "reminders", "clipboard", "water" })
+                    foreach (var id in new[] { "music", "clock", "month", "todo", "notes", "system", "timer", "worldclock", "stopwatch", "photos", "countdown", "launcher", "reminders", "clipboard", "water" })
                     {
                         if (!_widgets.TryGetValue(id, out var w)) continue;
                         ExpandWidget(id);
@@ -2397,7 +2341,7 @@ public partial class MainWindow : Window
                     await Task.Delay(800);
                     foreach (var id in new[] { "todo", "calendar", "clock" }) if (_widgets.TryGetValue(id, out var cw2)) { Live(cw2); cw2.ApplyTheme(WidgetThemeOf(id), GlassOf(id)); cw2.Card.Apply(WidgetThemeOf(id), Views.GlassKind.Live, GlassOf(id)); GlassShot(cw2, "custom-" + id); }
                     // the editor beside a widget
-                    ShowWidgetEditor("weather");
+                    ShowWidgetEditor("clock");
                     await Task.Delay(900);
                     if (_widgetEditor?.Content is FrameworkElement ed)
                     {
@@ -3172,7 +3116,6 @@ public partial class MainWindow : Window
 #endif
 
         await SafelyAsync("media", InitMediaAsync);
-        await SafelyAsync("weather", InitWeatherAsync);
     }
 
     private void OnSourceInitialized()
@@ -3678,9 +3621,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabSystem, TabWidgets, TabSettings];
+    private RadioButton[] Tabs => [TabHome, TabMusic, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabSystem, TabWidgets, TabSettings];
 
-    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, SystemPage, WidgetsPage, SettingsPage];
+    private FrameworkElement[] AllPages => [HomePage, MusicPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, SystemPage, WidgetsPage, SettingsPage];
 
     private FrameworkElement CurrentPage
     {

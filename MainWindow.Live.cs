@@ -182,7 +182,6 @@ public partial class MainWindow
         UnreadText.Text = _unread > 99 ? "99+" : _unread.ToString();
         if (text != null && text.Length > 18)   // keep the pill compact
         {
-            CompactWeather.Visibility = Visibility.Collapsed;
             if (_pillBattery != null) _pillBattery.Visibility = Visibility.Collapsed;
         }
 

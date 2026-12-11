@@ -194,14 +194,14 @@ public partial class MainWindow
 
         _demoMedia = _demoMedia! with { IsPlaying = true }; UpdateMediaUi();
         TabHome.IsChecked = true; _pinnedOpen = true; Expand(); await Task.Delay(1300);
-        TabWeather.IsChecked = true; await Task.Delay(45);
+        TabChat.IsChecked = true; await Task.Delay(45);
         Check($"switching: the page left is still there, fading (opacity {HomePage.Opacity:0.00}), not clickable", HomePage.Visibility == Visibility.Visible && HomePage.Opacity < 1 && !Hit(HomePage));
         string Pages() => string.Join(", ", AllPages.Where(x => x.Visibility != Visibility.Collapsed).Select(x => $"{x.Name} {x.Opacity:0.00}{(Hit(x) ? "" : " no-hit")}{(x.IsVisible ? "" : " unseen")}"));
-        Check($"switching: the new page comes in over it [{Pages()}], current {CurrentPage.Name}", WeatherPage.Visibility == Visibility.Visible && Hit(WeatherPage));
+        Check($"switching: the new page comes in over it [{Pages()}], current {CurrentPage.Name}", ChatPage.Visibility == Visibility.Visible && Hit(ChatPage));
         await Task.Delay(450);
         bool Alone(FrameworkElement p) => AllPages.Where(x => x != p).All(x => x.Visibility == Visibility.Collapsed) && p.Visibility == Visibility.Visible && p.Opacity > 0.99 && Hit(p);
-        Check($"after it: only the new page, whole and clickable; the old one reset [{Pages()}]", Alone(WeatherPage) && HomePage.Opacity == 1 && Hit(HomePage) && HomePage.RenderTransform == Transform.Identity);
-        TabTimer.IsChecked = true; await Task.Delay(30); TabWeather.IsChecked = true; await Task.Delay(30); TabCalendar.IsChecked = true; await Task.Delay(500);
+        Check($"after it: only the new page, whole and clickable; the old one reset [{Pages()}]", Alone(ChatPage) && HomePage.Opacity == 1 && Hit(HomePage) && HomePage.RenderTransform == Transform.Identity);
+        TabTimer.IsChecked = true; await Task.Delay(30); TabChat.IsChecked = true; await Task.Delay(30); TabCalendar.IsChecked = true; await Task.Delay(500);
         Check($"three switches in 60 ms: only the last page, nothing left half-faded [{Pages()}]", Alone(CalendarPage));
         TabHome.IsChecked = true; await Task.Delay(40); TabCalendar.IsChecked = true; await Task.Delay(500);
         Check("back to the page that was leaving: it stays, whole", Alone(CalendarPage));
@@ -250,7 +250,7 @@ public partial class MainWindow
         int fails = 0;
         void Check(string what, bool ok) { if (!ok) fails++; Log.Write($"widgetspagetest: {what} -> {(ok ? "ok" : "FAIL")}"); }
         await Task.Delay(2500);
-        foreach (var id in new[] { "music", "weather", "month" }) AddWidget(id, pop: false);
+        foreach (var id in new[] { "music", "clock", "month" }) AddWidget(id, pop: false);
 
         TabWidgets.IsChecked = true; _pinnedOpen = true; Expand(); await Task.Delay(1600);
         var scr = System.Windows.Forms.Screen.FromHandle(_hwnd).WorkingArea;
@@ -311,7 +311,7 @@ public partial class MainWindow
         _settings.WidgetTheme = "liquid"; _settings.WidgetThemeOf.Clear(); _settings.GlassTint = 50;
         _forceGlass = Views.GlassKind.Live;
         ApplyGlass();
-        foreach (var id in new[] { "music", "weather", "month" }) AddWidget(id, pop: false);
+        foreach (var id in new[] { "music", "clock", "month" }) AddWidget(id, pop: false);
         await Task.Delay(2500);
         var bg = (TryFindResource("IslandBg") as SolidColorBrush)?.Color ?? Colors.Black;
         Check($"the widgets' tint is the island's: {Views.WidgetCard.IslandTint} (island {bg}, glass {_settings.GlassTint} %)",

@@ -16,7 +16,6 @@ public partial class MainWindow
     private Action BuildExpanded(string id, Grid body, Border wash) => id switch
     {
         "music" => MusicBig(body, wash),
-        "weather" => WeatherBig(body, wash),
         "calendar" or "month" => MonthWidget(body, big: true),
         "notes" => NotesBig(body),
         "todo" => TodoWidget(body, compact: false),
@@ -127,88 +126,6 @@ public partial class MainWindow
             if (!track.IsMouseCaptured) fill.Width = d > TimeSpan.Zero && track.ActualWidth > 0 ? track.ActualWidth * Math.Clamp(p / d, 0, 1) : 0;
             if (!vtrack.IsMouseCaptured && vtrack.ActualWidth > 0)
                 vfill.Width = vtrack.ActualWidth * (Settings.ReadOnly ? demoVol : Math.Clamp(_audio.GetVolume(m?.AppId ?? "").Volume, 0, 1));
-        };
-    }
-
-    // ------------------------------------------------------------------ weather
-
-    private Action WeatherBig(Grid body, Border wash)
-    {
-        LightText(body);
-        var place = W("", 16, FontWeights.SemiBold);
-        var temp = W("—", 64, FontWeights.Thin, null, big: true); temp.Margin = new Thickness(-3, -8, 0, -6);
-        var desc = W("", 14, FontWeights.SemiBold); var hl = W("", 13, FontWeights.SemiBold, Dim);
-        var icon = Glyph("", 40, null, symbol: true); icon.HorizontalAlignment = HorizontalAlignment.Right; icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 26, 34, 0);
-        var head = new StackPanel(); head.Children.Add(place); head.Children.Add(temp); head.Children.Add(desc); head.Children.Add(hl);
-        var advice = W("", 14, FontWeights.SemiBold); advice.TextWrapping = TextWrapping.Wrap; advice.Margin = new Thickness(0, 8, 0, 0);
-        var staleNote = W("", 11.5, FontWeights.SemiBold, Dim);
-        head.Children.Add(advice); head.Children.Add(staleNote);
-        var chart = new Views.WeatherChart { Span = 24, Height = 96 };
-        var chartPlate = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 8, 12, 6), Child = chart, Margin = new Thickness(0, 12, 0, 0) };
-        chartPlate.SetResourceReference(Border.BackgroundProperty, "WFill");
-        var sun = new Views.SunArc { Height = 70 };
-        var sunCaption = W(L.T("Солнце"), 12, FontWeights.SemiBold, Dim);
-        var sunPlate = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 8, 12, 6), Margin = new Thickness(0, 10, 0, 0), Child = new StackPanel { Children = { sunCaption, sun } } };
-        sunPlate.SetResourceReference(Border.BackgroundProperty, "WFill");
-        var hours = new UniformGrid { Columns = 6, Margin = new Thickness(0, 14, 0, 0) };
-        var hoursPlate = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(6, 2, 6, 8), Child = hours, Margin = new Thickness(0, 12, 0, 0) };
-        hoursPlate.SetResourceReference(Border.BackgroundProperty, "WFill");
-        hours.Margin = new Thickness(0, 6, 0, 0);
-        var details = new UniformGrid { Columns = 3, Rows = 2, Margin = new Thickness(0, 10, 0, 0) };
-        hoursPlate.Visibility = Visibility.Collapsed;   // the chart shows the hours now
-        var stack = new StackPanel(); stack.Children.Add(head); stack.Children.Add(chartPlate); stack.Children.Add(hoursPlate); stack.Children.Add(sunPlate); stack.Children.Add(details);
-        body.Children.Add(stack); body.Children.Add(icon);
-        object? shown = "none";
-        StackPanel Tile(string label, string value)
-        {
-            var s = new StackPanel { Margin = new Thickness(0, 0, 6, 8) };
-            s.Children.Add(W(label, 12, FontWeights.SemiBold, Dim));
-            s.Children.Add(W(value, 17, FontWeights.Medium));
-            return s;
-        }
-        return () =>
-        {
-            var w = _lastWeather;
-            if (ReferenceEquals(w, shown)) return;
-            shown = w;
-            wash.Background = Sky(w);
-            if (w == null) { place.Text = L.T("Погода"); desc.Text = L.T("Обновляю…"); return; }
-            place.Text = w.Place;
-            temp.Text = $"{Math.Round(w.Temp)}°";
-            icon.Text = WeatherService.Glyph(w.Code, w.IsDay);
-            desc.Text = WeatherService.Describe(w.Code);
-            hl.Text = L.F("Макс.: {0}°, мин.: {1}°", Math.Round(w.Max), Math.Round(w.Min));
-            var placeNow = w.PlaceNow;
-            advice.Text = WeatherAdvice.Build(w, placeNow);
-            staleNote.Text = StaleNote(w);
-            staleNote.Visibility = staleNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            chart.Show(w.Hourly, placeNow);
-            chartPlate.Visibility = w.Hourly.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-            sun.Show(w.Sunrise, w.Sunset, placeNow);
-            hoursPlate.Visibility = w.Hourly.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
-            hours.Children.Clear();
-            foreach (var hr in w.Hours.Where(x => x.Time > DateTime.Now).Take(12))
-            {
-                var s = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-                var c = W(hr.Time.ToString("HH"), 11, FontWeights.SemiBold, Dim); c.HorizontalAlignment = HorizontalAlignment.Center;
-                var b = Glyph(WeatherService.Glyph(hr.Code, hr.IsDay), 15, null, symbol: true); b.HorizontalAlignment = HorizontalAlignment.Center; b.Margin = new Thickness(0, 2, 0, 2);
-                var a = W($"{Math.Round(hr.Temp)}°", 13, FontWeights.SemiBold); a.HorizontalAlignment = HorizontalAlignment.Center;
-                s.Children.Add(c); s.Children.Add(b); s.Children.Add(a);
-                hours.Children.Add(s);
-            }
-            details.Children.Clear();
-            details.Children.Add(Tile(L.T("Ощущается"), $"{Math.Round(w.FeelsLike)}°"));
-            details.Children.Add(Tile(L.T("Влажность"), $"{w.Humidity:0}%"));
-            details.Children.Add(Tile(L.T("Ветер"), L.F("{0:0} м/с", w.WindSpeed)));
-            details.Children.Add(Tile(L.T("УФ-индекс"), $"{w.Uv:0}"));
-            details.Children.Add(Tile(L.T("Давление"), L.F("{0:0} мм", w.PressureMm)));
-            details.Children.Add(Tile(L.T("Осадки"), $"{w.PrecipChance:0}%"));
-            if (w.Aqi is { } aqi)
-            {
-                details.Rows = 3;
-                details.Children.Add(Tile(L.T("Воздух (AQI)"), $"{aqi:0} · {AqiWord(aqi)}"));
-                if (w.Pm25 is { } pm) details.Children.Add(Tile("PM2.5", L.F("{0:0.#} мкг/м³", pm)));
-            }
         };
     }
 

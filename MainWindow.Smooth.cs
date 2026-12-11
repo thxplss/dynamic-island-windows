@@ -155,7 +155,7 @@ public partial class MainWindow
         _pinnedOpen = true; Expand(); await Task.Delay(1200);
         await Phase("switch tabs x8", async () =>
         {
-            foreach (var t in new[] { TabHome, TabMusic, TabWeather, TabTimer, TabCalendar, TabSettings, TabMusic, TabHome }) { t.IsChecked = true; await Task.Delay(700); }
+            foreach (var t in new[] { TabHome, TabMusic, TabTimer, TabCalendar, TabSettings, TabMusic, TabHome }) { t.IsChecked = true; await Task.Delay(700); }
         });
         _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(1500);
         await Phase("clicks on the pill x6", async () =>
