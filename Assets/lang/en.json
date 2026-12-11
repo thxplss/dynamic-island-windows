@@ -1291,5 +1291,8 @@
  "нажмите, чтобы открыть {0}": "click to open {0}",
  "GIT-РЕПОЗИТОРИИ": "GIT REPOSITORIES",
  "Папка репозитория в каждой строке. На главной видно ветку, сколько коммитов не отправлено (↑), не взято (↓) и сколько файлов не закоммичено.": "One repository folder per line. Home shows the branch, how many commits are not sent (↑), not taken (↓) and how many files are not committed.",
- "нет репозитория": "no repository"
+ "нет репозитория": "no repository",
+ "Нажмите, чтобы открыть окно сессии": "Click to open the session window",
+ "Окно не найдено": "Window not found",
+ "В заголовках окон нет «{0}»": "No window title holds \"{0}\""
 }

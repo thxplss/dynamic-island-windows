@@ -25,6 +25,18 @@ public partial class MainWindow
     private static string AgoText(TimeSpan t) =>
         t.TotalMinutes < 1 ? L.T("только что") : t.TotalHours < 1 ? L.F("{0} мин назад", (int)t.TotalMinutes) : L.F("{0} ч назад", (int)t.TotalHours);
 
+    /// <summary>A click on a session: its terminal (or app) comes forward, found by the project's name in the window title.</summary>
+    private void OpenSessionWindow(SessionInfo s)
+    {
+        var h = WindowFinder.Find(s.Project);
+        if (h == IntPtr.Zero)
+        {
+            ShowToast("", L.T("Окно не найдено"), L.F("В заголовках окон нет «{0}»", s.Project));
+            return;
+        }
+        WindowFinder.Show(h);
+    }
+
     private void RenderSessions()
     {
         if (_shutDown) return;
@@ -51,7 +63,10 @@ public partial class MainWindow
             name.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
             var state = new TextBlock { Text = word + " · " + time, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
             state.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
-            var grid = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            var grid = new Grid { Margin = new Thickness(0, 2, 0, 2), Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = L.T("Нажмите, чтобы открыть окно сессии") };
+            var session = s;
+            grid.MouseLeftButtonUp += (_, e) => { e.Handled = true; OpenSessionWindow(session); };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

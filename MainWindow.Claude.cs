@@ -110,6 +110,10 @@ public partial class MainWindow
         var title = n.Kind == "stop" ? (codex ? L.T("Codex закончил") : L.T("Claude Code закончил")) : string.IsNullOrWhiteSpace(n.Title) ? n.Agent : n.Title;
         var project = string.IsNullOrEmpty(n.Project) ? "" : n.Project + " · ";
         var preview = n.Message.Replace('\n', ' ').Trim();
+        // a long run says how long it took (the registry kept it when the session went from working to done)
+        if (n.Kind == "stop" && ClaudeSessions.Snapshot().FirstOrDefault(x => x.Project == n.Project && x.Agent == n.Agent && x.State == SessionState.Done) is { } finished
+            && finished.Ran >= TimeSpan.FromMinutes(2))
+            project += L.F("{0} мин", (int)Math.Round(finished.Ran.TotalMinutes)) + " · ";
 
         _claudeInfoText = n.Message;
         ShowToast(codex ? "◎" : "✳", title, project + (preview.Length > 0 ? preview : L.T("готово")), () => ShowClaudeMessage(n),

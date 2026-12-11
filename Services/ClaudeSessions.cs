@@ -2,7 +2,9 @@ namespace DynamicIsland.Services;
 
 public enum SessionState { Working, Waiting, Done }
 
-public sealed record SessionInfo(string Id, string Project, string Agent, SessionState State, DateTime Since, DateTime Seen);
+/// <param name="RunStart">When the present run began (a prompt sent), kept while it waits for the user.</param>
+/// <param name="Ran">How long the last run took, once it is done.</param>
+public sealed record SessionInfo(string Id, string Project, string Agent, SessionState State, DateTime Since, DateTime Seen, DateTime RunStart = default, TimeSpan Ran = default);
 
 /// <summary>
 /// The agent sessions that talk to the island through the hooks: what each is doing now — working (a prompt was sent),
@@ -38,7 +40,11 @@ public static class ClaudeSessions
             {
                 var since = cur != null && cur.State == state ? cur.Since : now;
                 var proj = project.Length > 0 ? project : cur?.Project ?? "";
-                var next = new SessionInfo(id, proj, agent, state.Value, since, now);
+                var runStart = cur?.RunStart ?? now;
+                if (cur == null || (state == SessionState.Working && cur.State == SessionState.Done)) runStart = now;
+                var ran = cur?.Ran ?? default;
+                if (state == SessionState.Done && cur != null && cur.State != SessionState.Done) ran = now - cur.RunStart;
+                var next = new SessionInfo(id, proj, agent, state.Value, since, now, runStart, ran);
                 changed = cur == null || cur.State != next.State || cur.Project != next.Project;
                 Sessions[id] = next;
             }

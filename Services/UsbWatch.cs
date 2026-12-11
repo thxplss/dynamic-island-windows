@@ -6,7 +6,7 @@ using Microsoft.Win32;
 namespace DynamicIsland.Services;
 
 /// <summary>A USB device plugged in or taken out: what to call it, and a program that goes with it (null: none known).</summary>
-public sealed record UsbEvent(bool Arrived, string Name, string VidPid, string[] Programs);
+public sealed record UsbEvent(bool Arrived, string Name, string VidPid, string[] Programs, string Port = "");
 
 /// <summary>
 /// Tells when a USB device comes or goes (Windows' device notifications, so nothing is polled). The name comes from
@@ -70,7 +70,28 @@ public static partial class UsbWatch
         }
         var (name, programs) = Describe(vid, pid, instance);
         if (name.Length == 0) return;
-        Changed?.Invoke(new UsbEvent(arrived, name, $"{vid}:{pid}", programs));
+        // a board that comes in gets its COM port a moment after: look then (it is gone at once when taken out, but the registry remembers it)
+        void Raise() => Changed?.Invoke(new UsbEvent(arrived, name, $"{vid}:{pid}", programs, PortName(path)));
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (!arrived || dispatcher == null) { Raise(); return; }
+        _ = Task.Delay(1500).ContinueWith(_ => dispatcher.BeginInvoke(Raise));
+    }
+
+    [GeneratedRegex(@"(VID_[0-9A-F]{4}&PID_[0-9A-F]{4}(?:&MI_[0-9A-F]{2})?)#([^#]*)#", RegexOptions.IgnoreCase)]
+    private static partial Regex KeyRx();
+
+    /// <summary>The COM port of a serial board ("COM7"), from the device's own key in the registry; "" for a device without one.</summary>
+    internal static string PortName(string path)
+    {
+        var m = KeyRx().Match(path);
+        if (!m.Success) return "";
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Enum\USB\{m.Groups[1].Value.ToUpperInvariant()}\{m.Groups[2].Value}\Device Parameters");
+            var port = k?.GetValue("PortName") as string ?? "";
+            return port.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ? port : "";
+        }
+        catch { return ""; }
     }
 
     [GeneratedRegex(@"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})(?:&MI_[0-9A-F]{2})?#([^#]*)#", RegexOptions.IgnoreCase)]

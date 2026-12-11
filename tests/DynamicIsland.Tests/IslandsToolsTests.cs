@@ -167,3 +167,51 @@ public class GitStatusTests
         Assert.Equal(("main", 0, 0, 0), (r.Branch, r.Ahead, r.Behind, r.Dirty));
     }
 }
+
+public class UsbPortTests
+{
+    [Fact]
+    public void ARandomPathHasNoPort() => Assert.Equal("", UsbWatch.PortName(@"\\?\HID#nothing"));
+
+    [Fact]
+    public void ADeviceTheRegistryHasNeverSeenHasNoPort() =>
+        Assert.Equal("", UsbWatch.PortName(@"\\?\USB#VID_FFFF&PID_FFFF#NOSUCHSERIAL#{a5dcbf10-6530-11d2-901f-00c04fb951ed}"));
+
+    [Fact]
+    public void ABoardThisPcHasSeenGivesItsComPort()
+    {
+        // an STM32 virtual COM port the owner has plugged in before (flight controllers): it is in the registry with a port name
+        var port = UsbWatch.PortName(@"\\?\USB#VID_0483&PID_5740#205A348E5531#{a5dcbf10-6530-11d2-901f-00c04fb951ed}");
+        if (port.Length == 0) return;   // another PC: nothing to check
+        Assert.Matches("^COM[0-9]+$", port);
+    }
+}
+
+public class SessionRunTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 11, 12, 0, 0);
+
+    [Fact]
+    public void ARunRemembersHowLongItTookEvenAfterWaitingForYou()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("s", "p", "Claude Code", "PermissionRequest", at: T0.AddMinutes(3));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "PermissionAnswered", at: T0.AddMinutes(4));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Stop", at: T0.AddMinutes(12));
+        var s = ClaudeSessions.Snapshot(T0.AddMinutes(12)).Single();
+        Assert.Equal(SessionState.Done, s.State);
+        Assert.Equal(TimeSpan.FromMinutes(12), s.Ran);
+    }
+
+    [Fact]
+    public void ANewPromptStartsANewRun()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Stop", at: T0.AddMinutes(5));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0.AddMinutes(20));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Stop", at: T0.AddMinutes(21));
+        Assert.Equal(TimeSpan.FromMinutes(1), ClaudeSessions.Snapshot(T0.AddMinutes(21)).Single().Ran);
+    }
+}
