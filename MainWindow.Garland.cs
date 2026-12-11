@@ -42,6 +42,7 @@ public partial class MainWindow
     private void GarlandTick()
     {
         if (Garland.Kind.Length == 0) { _garlandTimer.Stop(); return; }
+        if (Ambient.Moving && _garlandShown) return;   // an island is moving: its frames first
         var now = DateTime.UtcNow;
         double dt = Math.Min((now - _garlandLast).TotalSeconds, 0.2);
         _garlandLast = now;

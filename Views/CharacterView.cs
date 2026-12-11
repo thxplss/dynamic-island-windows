@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using DynamicIsland.Services;
@@ -19,21 +19,21 @@ public sealed partial class CharacterView : FrameworkElement
 {
     public static readonly (string Id, string Name)[] All =
     [
-        ("eyes", L.T("Глазки")), ("cat", L.T("Кот")), ("ghost", L.T("Призрак")), ("robot", L.T("Робот")),
-        ("fish", L.T("Рыбка")), ("planet", L.T("Планета")), ("slime", L.T("Слайм")), ("pulse", L.T("Пульс")),
-        ("bunny", L.T("Зайчик")), ("owl", L.T("Сова")), ("dino", L.T("Дино")), ("star", L.T("Звёздочка")),
-        ("cloud", L.T("Облачко")), ("claude", "Claude"), ("clawd", "Claude Code"),
+        ("eyes", L.T("Р“Р»Р°Р·РєРё")), ("cat", L.T("РљРѕС‚")), ("ghost", L.T("РџСЂРёР·СЂР°Рє")), ("robot", L.T("Р РѕР±РѕС‚")),
+        ("fish", L.T("Р С‹Р±РєР°")), ("planet", L.T("РџР»Р°РЅРµС‚Р°")), ("slime", L.T("РЎР»Р°Р№Рј")), ("pulse", L.T("РџСѓР»СЊСЃ")),
+        ("bunny", L.T("Р—Р°Р№С‡РёРє")), ("owl", L.T("РЎРѕРІР°")), ("dino", L.T("Р”РёРЅРѕ")), ("star", L.T("Р—РІС‘Р·РґРѕС‡РєР°")),
+        ("cloud", L.T("РћР±Р»Р°С‡РєРѕ")), ("claude", "Claude"), ("clawd", "Claude Code"),
         // 1.8
-        ("dog", L.T("Пёсик")), ("fox", L.T("Лиса")), ("panda", L.T("Панда")), ("bear", L.T("Мишка")),
-        ("frog", L.T("Лягушка")), ("penguin", L.T("Пингвин")), ("chick", L.T("Цыплёнок")), ("pig", L.T("Хрюша")),
-        ("koala", L.T("Коала")), ("mouse", L.T("Мышка")), ("bee", L.T("Пчёлка")), ("octopus", L.T("Осьминог")),
-        ("mushroom", L.T("Грибочек")), ("cactus", L.T("Кактус")), ("alien", L.T("Пришелец")), ("bat", L.T("Летучая мышь")),
-        ("moon", L.T("Луна")), ("sun", L.T("Солнышко")), ("flame", L.T("Огонёк")), ("drop", L.T("Капелька")),
-        ("heart", L.T("Сердечко")), ("pumpkin", L.T("Тыква")),
+        ("dog", L.T("РџС‘СЃРёРє")), ("fox", L.T("Р›РёСЃР°")), ("panda", L.T("РџР°РЅРґР°")), ("bear", L.T("РњРёС€РєР°")),
+        ("frog", L.T("Р›СЏРіСѓС€РєР°")), ("penguin", L.T("РџРёРЅРіРІРёРЅ")), ("chick", L.T("Р¦С‹РїР»С‘РЅРѕРє")), ("pig", L.T("РҐСЂСЋС€Р°")),
+        ("koala", L.T("РљРѕР°Р»Р°")), ("mouse", L.T("РњС‹С€РєР°")), ("bee", L.T("РџС‡С‘Р»РєР°")), ("octopus", L.T("РћСЃСЊРјРёРЅРѕРі")),
+        ("mushroom", L.T("Р“СЂРёР±РѕС‡РµРє")), ("cactus", L.T("РљР°РєС‚СѓСЃ")), ("alien", L.T("РџСЂРёС€РµР»РµС†")), ("bat", L.T("Р›РµС‚СѓС‡Р°СЏ РјС‹С€СЊ")),
+        ("moon", L.T("Р›СѓРЅР°")), ("sun", L.T("РЎРѕР»РЅС‹С€РєРѕ")), ("flame", L.T("РћРіРѕРЅС‘Рє")), ("drop", L.T("РљР°РїРµР»СЊРєР°")),
+        ("heart", L.T("РЎРµСЂРґРµС‡РєРѕ")), ("pumpkin", L.T("РўС‹РєРІР°")),
         // the New Year
-        ("santa", L.T("Дед Мороз")), ("reindeer", L.T("Олень")), ("elf", L.T("Эльф")),
+        ("santa", L.T("Р”РµРґ РњРѕСЂРѕР·")), ("reindeer", L.T("РћР»РµРЅСЊ")), ("elf", L.T("Р­Р»СЊС„")),
         // nobody at all: the pill is just the clock (and the gap closes)
-        ("none", L.T("Без персонажа")),
+        ("none", L.T("Р‘РµР· РїРµСЂСЃРѕРЅР°Р¶Р°")),
     ];
 
     private string _kind = "eyes";
@@ -58,6 +58,8 @@ public sealed partial class CharacterView : FrameworkElement
     public double LookY { get; set; }
     /// <summary>Loudness of the music right now, 0..1.</summary>
     public double Beat { get; set; }
+    /// <summary>Redraws a second while only the music moves it (the other island, the one nobody looks at, gets fewer).</summary>
+    public double MusicFps { get; set; } = 24;
     /// <summary>Tint for accents (album colour); null = the app accent.</summary>
     public Color? Tint { get; set; }
     /// <summary>Hand-drawn look: held frames (12 fps), ink outlines and a gentle line boil.</summary>
@@ -65,7 +67,7 @@ public sealed partial class CharacterView : FrameworkElement
 
     private double _t;
     private double _nextBlink = 2;
-    private double _blink;           // 0 open … 1 closed
+    private double _blink;           // 0 open вЂ¦ 1 closed
     private double _happy;           // seconds of "happy" left
     private readonly Spring _jump = new(0) { Stiffness = 260, Damping = 9 };
     private double _lookX, _lookY, _beat;
@@ -142,9 +144,11 @@ public sealed partial class CharacterView : FrameworkElement
         // a calm character breathes slowly: 15 redraws a second are enough, 8 while asleep.
         // Anything lively (an emotion, a jump, music, the eyes following the cursor) gets the full 30.
         _sinceDraw += dt;
-        bool lively = _emoteLeft > 0 || _happy > 0 || !_jump.IsSettled || _blink > 0 || Mood == CharacterMood.Music
-                      || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015 || _beat > 0.02;
-        double interval = lively ? 0 : Mood == CharacterMood.Sleep ? 1 / 8.0 : 1 / 15.0;
+        bool lively = _emoteLeft > 0 || _happy > 0 || !_jump.IsSettled || _blink > 0
+                      || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015;
+        bool musical = Mood == CharacterMood.Music || _beat > 0.02;
+        double interval = lively ? 0 : musical ? 1 / Math.Max(5, MusicFps) : Mood == CharacterMood.Sleep ? 1 / 8.0 : 1 / 15.0;
+        if (Ambient.Moving && !lively) return;   // an island is moving: its frames first
         if (_sinceDraw + 1e-6 < interval) return;
         _sinceDraw = 0;
         _drawnLookX = _lookX;

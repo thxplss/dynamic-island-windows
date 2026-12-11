@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
+using DynamicIsland.Services;
 
 namespace DynamicIsland.Views;
 
@@ -26,7 +27,11 @@ public sealed class KaraokeView : FrameworkElement
     private TimeSpan _start, _length = TimeSpan.FromSeconds(3), _position;
     private double _positionAt;
     private bool _playing;
-    private bool _ticking;
+    /// <summary>The light's frames a second once the new line has settled (the first moments of a line run at the display's rate).</summary>
+    public int MaxFps { get; set; } = 30;
+    private int _drive;   // 0: nothing moves, 1: a frame at a time (a line springing up), 2: a timer at MaxFps
+    private System.Windows.Threading.DispatcherTimer? _timer;
+    private double _lastPx = -1;
     /// <summary>How long each character takes (pauses at dashes and commas), and the width sung after k characters.</summary>
     private double[] _weights = [];
     private double[] _prefix = [0];
@@ -56,6 +61,7 @@ public sealed class KaraokeView : FrameworkElement
         _prefix = new double[text.Length + 1];
         for (int k = 1; k <= text.Length; k++) _prefix[k] = Format(text[..k], out _, _scale).WidthIncludingTrailingWhitespace;
         _changedAt = _clock.Elapsed.TotalSeconds;
+        _lastPx = -1;
         _start = start;
         // the light fills the time to the next line (the singing does), with pauses at dashes and commas;
         // earlier it ran at a fixed letter speed and finished before the singer (seen on a photo of the island)
@@ -99,15 +105,33 @@ public sealed class KaraokeView : FrameworkElement
     /// Frames only while the line moves. A handler on CompositionTarget.Rendering makes WPF draw every frame
     /// even when it returns at once, so a still line keeps none (1.8.0 kept it while visible: CPU load).
     /// </summary>
+    private bool Entering => _clock.Elapsed.TotalSeconds - _changedAt < 0.9;
+
     private void Hook()
     {
-        bool want = IsVisible && !Still;
-        if (want == _ticking) return;
-        _ticking = want;
-        if (want) CompositionTarget.Rendering += OnFrame; else CompositionTarget.Rendering -= OnFrame;
+        // a line springing up needs every frame; the light running across it after that does not: a timer at MaxFps
+        // (and no handler on CompositionTarget.Rendering, which keeps WPF drawing every frame)
+        int want = !IsVisible || Still ? 0 : Entering ? 1 : 2;
+        if (want == _drive) return;
+        if (_drive == 1) CompositionTarget.Rendering -= OnFrame;
+        else if (_drive == 2) _timer?.Stop();
+        _drive = want;
+        if (want == 1) CompositionTarget.Rendering += OnFrame;
+        else if (want == 2)
+        {
+            _timer ??= new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Render);
+            _timer.Tick -= OnTimer;
+            _timer.Tick += OnTimer;
+            _timer.Interval = TimeSpan.FromSeconds(1.0 / Math.Max(5, MaxFps));
+            _timer.Start();
+        }
     }
 
-    private void OnFrame(object? sender, EventArgs e)
+    private void OnFrame(object? sender, EventArgs e) => Timed();
+
+    private void OnTimer(object? sender, EventArgs e) => Timed();
+
+    private void Timed()
     {
         long t0 = Stopwatch.GetTimestamp();
         Step();
@@ -116,9 +140,17 @@ public sealed class KaraokeView : FrameworkElement
 
     private void Step()
     {
-        InvalidateVisual();   // the last frame draws the line as it stays
-        if (Still) Hook();
+        // an island is moving, or the light has not moved by even half a pixel: nothing to draw this time
+        bool skip = _drive == 2 && (Ambient.Moving || Math.Abs(LightPx() - _lastPx) < 0.5);
+        if (!skip)
+        {
+            _lastPx = LightPx();
+            InvalidateVisual();   // the last frame draws the line as it stays
+        }
+        Hook();
     }
+
+    private double LightPx() => Progress() * Math.Max(1, _line?.Width ?? 100);
 
     private double Progress()
     {

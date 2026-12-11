@@ -68,6 +68,8 @@ public partial class MainWindow : Window
     {
         IsSecond = second;
         _place = new WindowPlace(_settings, second);
+        // a window that closes while it moves must not leave the looks held back for good
+        Closed += (_, _) => { if (_rendering) { _rendering = false; CompositionTarget.Rendering -= OnRendering; Ambient.MoveEnded(); } };
         if (second && Application.Current.MainWindow is MainWindow first) _timer = first._timer;
         InitializeComponent();
         HomeMissed.Resized += RefitIsland;
@@ -103,6 +105,7 @@ public partial class MainWindow : Window
         Application.Current.Resources["MenuBg"] = new SolidColorBrush(MenuGlass ? Color.FromArgb(0xA8, 0x1E, 0x1E, 0x24) : Color.FromArgb(0xF2, 0x1E, 0x1E, 0x22));
         EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((m, _) => { if (IsMine(m)) _menusOpen = Math.Max(0, _menusOpen - 1); }));
 
+        if (IsSecond) { Karaoke.MaxFps = 20; Character.MusicFps = 15; }   // the one you are not looking at: a gentler pace
         PlaceWindow();
         _tick.Tick += (_, _) => Measure("tick", OnTick);
         Island.LostMouseCapture += (_, _) => { if (_dragging) Dispatcher.BeginInvoke(EndLostDrag, DispatcherPriority.Input); };
@@ -3564,6 +3567,7 @@ public partial class MainWindow : Window
     {
         if (_rendering) return;
         _rendering = true;
+        Ambient.MoveStarted();
         _lastFrame = TimeSpan.Zero;
         CompositionTarget.Rendering += OnRendering;
     }
@@ -3606,6 +3610,7 @@ public partial class MainWindow : Window
         {
             CompositionTarget.Rendering -= OnRendering;
             _rendering = false;
+            Ambient.MoveEnded();
             UpdateShape(false);
             ShrinkWindowToPill();
             Dispatcher.InvokeAsync(CaptureFrost, System.Windows.Threading.DispatcherPriority.Background);

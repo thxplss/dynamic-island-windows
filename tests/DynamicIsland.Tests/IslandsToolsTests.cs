@@ -85,3 +85,23 @@ public class IslandsToolsTests
         Assert.False(second.PlacePerApp);
     }
 }
+
+public class AmbientTests
+{
+    [Fact]
+    public void LooksStepAsideWhileAnIslandMovesAndComeBackAfter()
+    {
+        Assert.False(Services.Ambient.Moving);
+        Services.Ambient.MoveStarted();
+        Services.Ambient.MoveStarted();   // both islands
+        Assert.True(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();
+        Assert.True(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();
+        Assert.False(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();     // one too many never leaves it negative
+        Services.Ambient.MoveStarted();
+        Assert.True(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();
+    }
+}
