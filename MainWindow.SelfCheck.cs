@@ -124,17 +124,6 @@ public partial class MainWindow
         else
             rows.Add(new(L.T("Погода"), CheckState.Ok, _weather.Source.Length > 0 ? L.F("Обновляется. Источник: {0}", _weather.Source) : L.T("Обновляется.")));
 
-        // FPS in games
-        if (!_settings.GameStats)
-            rows.Add(new(L.T("FPS в играх"), CheckState.Off, L.T("Выключено: в играх остров прячется целиком. Включается в разделе «Поведение».")));
-        else
-        {
-            bool ok = _fps.Running || FpsMeter.HelperAlive() || await Task.Run(ProbeFps);
-            rows.Add(ok
-                ? new(L.T("FPS в играх"), CheckState.Ok, L.T("Счётчик работает: в играх он появится в пилюле."))
-                : new(L.T("FPS в играх"), CheckState.Warn, L.T("Нужно один раз разрешить доступ — Windows спросит подтверждение."), L.T("Разрешить"), () => FpsGrant_Click(this, new RoutedEventArgs())));
-        }
-
         // glass
         if (_settings.Glass && !Lite && MagCapture.CrashedBefore && _excluded != true)
             rows.Add(new(L.T("Матовое стекло"), CheckState.Warn,

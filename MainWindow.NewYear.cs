@@ -90,7 +90,7 @@ public partial class MainWindow
         var now = DateTime.UtcNow;
         double dt = Math.Min((now - _snowLast).TotalSeconds, 0.1);
         _snowLast = now;
-        bool seen = !_hidden && !_fullscreenHidden && !_fullscreenFront && !_gameMode && IsVisible && _hwnd != IntPtr.Zero;
+        bool seen = !_hidden && !_fullscreenHidden && !_fullscreenFront && IsVisible && _hwnd != IntPtr.Zero;
         if (++_snowLook % 15 == 0 || _snowLook == 1) LookAtDesktop();
         if (SnowfallOn && seen && _desktopSeen) ShowSnowfall(); else _snowfall?.Hide();
         // "Snow settles on the island" works by itself: when the snowfall is off, hidden behind a maximized window or a

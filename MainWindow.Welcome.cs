@@ -158,7 +158,7 @@ public partial class MainWindow
                 body.Children.Add(Toggle(L.T("Сообщения Telegram, Discord, Viber…"), _settings.MirrorNotifications, v => _settings.MirrorNotifications = v));
                 body.Children.Add(Toggle(L.T("Громкость и яркость рядом с островом"), _settings.ShowLevels, v => _settings.ShowLevels = v));
                 body.Children.Add(Toggle(L.T("Слова песни прямо в острове (караоке)"), _settings.Karaoke, v => _settings.Karaoke = v));
-                body.Children.Add(Toggle(L.T("Прятать в играх и полноэкранном режиме"), _settings.HideInFullscreen, v => { _settings.HideInFullscreen = v; if (v) _settings.GameStats = false; }));
+                body.Children.Add(Toggle(L.T("Прятать в играх и полноэкранном режиме"), _settings.HideInFullscreen, v => _settings.HideInFullscreen = v));
                 if (!AppPackage.IsPackaged)
                     body.Children.Add(Toggle(L.T("Запускать вместе с Windows"), Autostart.IsEnabled, v => Autostart.Set(v)));
                 body.Children.Add(CardText(L.T("Музыка, таймер, погода, буфер обмена и заметки работают сразу — их включать не нужно."), muted: true));

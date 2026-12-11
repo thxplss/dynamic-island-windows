@@ -50,7 +50,7 @@ public partial class MainWindow
     {
         bool views = LiveVizViews().Any();
         if (_vizDemo != null) { if (views && !_vizTimer.IsEnabled) _vizTimer.Start(); return; }
-        bool want = views && MusicVizStyle != null && _lastMedia?.IsPlaying == true && !_fullscreenHidden && !_gameMode
+        bool want = views && MusicVizStyle != null && _lastMedia?.IsPlaying == true && !_fullscreenHidden
                     && (DateTime.Now - _viz.FailedAt).TotalSeconds > 30;
         if (_viz.Running)
         {

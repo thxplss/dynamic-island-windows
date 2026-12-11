@@ -216,11 +216,6 @@ public sealed class Settings
     public int Version { get; set; }
 
     // live activities & extras
-    public bool GameStats { get; set; }
-    /// <summary>The FPS pill only for the programs in <see cref="GameStatsApps"/>, not for every full-screen one.</summary>
-    public bool GameStatsOnlyListed { get; set; }
-    /// <summary>Programs (exe names without .exe) that get the FPS pill when <see cref="GameStatsOnlyListed"/> is on.</summary>
-    public List<string> GameStatsApps { get; set; } = [];
     public bool Karaoke { get; set; } = true;
     public bool MirrorNotifications { get; set; } = true;
     public bool MirrorAllApps { get; set; }

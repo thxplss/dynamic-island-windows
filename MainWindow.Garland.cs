@@ -46,7 +46,7 @@ public partial class MainWindow
         var now = DateTime.UtcNow;
         double dt = Math.Min((now - _garlandLast).TotalSeconds, 0.2);
         _garlandLast = now;
-        bool show = _mode is Mode.Compact or Mode.Toast && !_hidden && !_fullscreenHidden && !_gameMode && IsVisible;
+        bool show = _mode is Mode.Compact or Mode.Toast && !_hidden && !_fullscreenHidden && IsVisible;
         // away at once as the island opens: it used to wait for the island to stop moving, stretched round the whole
         // open island (built again for every size on the way) and only then went
         if (!show && _garlandShown)

@@ -20,7 +20,7 @@ public partial class MainWindow
     private bool _liveDemo;
     private bool _demoDiscord;
     private string? _demoClock;   // the time the island shows (a day squeezed into a timelapse)
-    private bool _demoSleep, _demoGame;
+    private bool _demoSleep;
 
     private bool _demoHide;
 
@@ -165,9 +165,6 @@ public partial class MainWindow
             case "sleep":
                 _demoSleep = arg == "on";
                 break;
-            case "game":    // pretend a fullscreen game runs: the pill shrinks to CPU / GPU / RAM
-                _demoGame = arg == "on";
-                break;
             case "remind":
                 ShowToast("", L.T("Напоминание"), arg, null, (Brush)FindResource("Warm"), ms: 4200);
                 break;
@@ -196,9 +193,6 @@ public partial class MainWindow
             case "update":   // update 1.4.0: the notice users of an older version get
                 ShowToast("", L.F("Доступна версия {0}", arg), L.T("Нажмите, чтобы обновить"), null,
                     (Brush)FindResource("AccentBlue"), ms: 5000);
-                break;
-            case "fps":   // fps 144 · fps off (the game pill)
-                _demoFps = arg == "off" ? null : int.Parse(arg);
                 break;
             case "scale":   // scale 120: the island size from Settings > Appearance
                 _settings.IslandScale = int.Parse(arg);

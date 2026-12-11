@@ -513,77 +513,6 @@ public partial class MainWindow : Window
                     Application.Current.Shutdown();
                     return;
                 }
-                if (action == "fpsapps")   // test: which full-screen programs get the FPS pill, in both modes (nothing is saved)
-                {
-                    Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false;
-                    await Task.Delay(2500);
-                    // (process name, its full path): listed by name, by program path, by folder, and ones that are not listed
-                    var gameDir = System.IO.Path.Combine("D:" + System.IO.Path.DirectorySeparatorChar, "Games");
-                    (string Name, string Path)[] fronts =
-                    [
-                        ("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe"), ("msedge", ""), ("Firefox", ""), ("browser", ""), ("explorer", @"C:\Windows\explorer.exe"), ("DynamicIsland", ""),
-                        ("Cyberpunk2077", ""), ("game", System.IO.Path.Combine(gameDir, "Pirate", "game.exe")), ("launcher", System.IO.Path.Combine(gameDir, "Pirate", "launcher.exe")),
-                        ("Witcher3", System.IO.Path.Combine(gameDir, "Witcher", "bin", "Witcher3.exe")), ("Witcher3", System.IO.Path.Combine(gameDir, "WitcherOld", "Witcher3.exe")),
-                        ("eldenring", ""), ("", ""),
-                    ];
-                    _settings.GameStatsApps = ["Cyberpunk2077", System.IO.Path.Combine(gameDir, "Pirate", "game.exe"), System.IO.Path.Combine(gameDir, "Witcher")];
-                    _settings.GameStats = true; _settings.HideInFullscreen = false; _testFullscreen = true;
-                    var fgw = Native.GetForegroundWindow();
-                    Native.GetWindowThreadProcessId(fgw, out uint fgPid);
-                    Log.Write($"fpsapps: listed=[{string.Join(" | ", _settings.GameStatsApps)}]");
-                    foreach (var only in new[] { false, true })
-                    {
-                        _settings.GameStatsOnlyListed = only;
-                        foreach (var (n, path) in fronts)
-                        {
-                            // pretend the window in front belongs to a program with this name and path
-                            _gamePid = fgPid; _gamePidName = n; _gamePidPath = path;
-                            WatchFullscreen();
-                            Log.Write($"fpsapps: only listed={only}, front='{n}' '{path}' -> counts as game={FpsMeter.CountsAsGame(n, path, only, _settings.GameStatsApps)}, FPS pill={_gameMode}, island hidden={_fullscreenHidden}");
-                        }
-                    }
-                    _testFullscreen = false; _gamePid = 0; WatchFullscreen();
-                    Log.Write($"fpsapps: no full-screen program -> FPS pill={_gameMode}, island hidden={_fullscreenHidden}");
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "bugfix")   // test: the game pill with "FPS in games" chosen, the FPS session starting and stopping, the Discord island while the main one opens
-                {
-                    Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false;
-                    await Task.Delay(2500);
-                    foreach (var (stats, hide, full) in new[] { (true, false, true), (false, true, true), (false, false, true), (true, false, false) })
-                    {
-                        _settings.GameStats = stats; _settings.HideInFullscreen = hide; _testFullscreen = full;
-                        WatchFullscreen();
-                        Log.Write($"bugfix: FPS switch={stats}, hide switch={hide}, full-screen app={full} -> game pill={_gameMode}, hidden={_fullscreenHidden}, fps session running={_fps.Running}, denied={_fps.AccessDenied}");
-                        await Task.Delay(1200);
-                    }
-                    _testFullscreen = null; _settings.GameStats = false; WatchFullscreen();
-                    await Task.Delay(1500);
-
-                    // the Discord island: how many times does it appear / disappear while the main island opens and folds?
-                    _callProbeBusy = true;   // no real probing during the test
-                    _discordInCall = true; _settings.DiscordSidePill = true;
-                    await Task.Delay(1500);
-                    int flips = 0; bool was = _callShown;
-                    async Task Watch(int ms) { for (int i = 0; i < ms / 20; i++) { await Task.Delay(20); UpdateDiscordPill(); if (_callShown != was) { flips++; was = _callShown; if (flips <= 6) Log.Write($"bugfix:   flip -> {_callShown}: mode={_mode}, target w={_w.Target:0.0}, root={Root.ActualWidth:0.0}, pill={_callPill!.DesiredSize.Width:0.0}, scale={UiScale}"); } } }
-                    Log.Write($"bugfix: call island shown while folded={_callShown}");
-                    foreach (var tab in new[] { TabHome, TabSettings, TabSystem })
-                    {
-                        flips = 0;
-                        tab.IsChecked = true; _pinnedOpen = true; Expand();
-                        await Watch(1600);
-                        Log.Write($"bugfix: opening {tab.Name}: call island changed {flips} time(s), shown at the end={_callShown}");
-                        flips = 0;
-                        _pinnedOpen = false; SetMode(Mode.Compact);
-                        await Watch(1400);
-                        Log.Write($"bugfix: folding back: changed {flips} time(s), shown at the end={_callShown}");
-                    }
-                    Application.Current.Shutdown();
-                    return;
-                }
                 if (action == "pulltest")   // pictures and numbers of the island reaching for the cursor (with --cover): the nearest point first, the body after it
                 {
                     var dir = args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath();
@@ -707,7 +636,7 @@ public partial class MainWindow : Window
                 if (action == "yieldtest")   // test: the island steps aside for a flying cursor, comes back on a rest, stays away in a game; a place for each program (a stand-in cursor, never the real one; with --cover)
                 {
                     Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false; _settings.YieldToCursor = true; _settings.HideInFullscreen = false; _settings.GameStats = false; _settings.HideInApps.Clear();
+                    _settings.ExpandOnHover = false; _settings.YieldToCursor = true; _settings.HideInFullscreen = false; _settings.HideInApps.Clear();
                     await Task.Delay(3500);
                     _testWindowUnder = true;
                     var c = Island.PointToScreen(new Point(Island.ActualWidth / 2, Island.ActualHeight / 2));
@@ -2970,10 +2899,6 @@ public partial class MainWindow : Window
                         var under = new System.Windows.Interop.WindowInteropHelper(frames).Handle;
                         await Phase("no game", 10);
                         Log.Write($"glassbench: above the window under it: {Native.IsAbove(_hwnd, under)}, the other way round: {Native.IsAbove(under, _hwnd)}");
-                        _demoGame = true; await Task.Delay(1500);
-                        await Phase("game in front", 10);
-                        _demoGame = false; await Task.Delay(1500);
-                        await Phase("game left", 6);
                         Application.Current.Shutdown();
                         return;
                     }
@@ -3204,15 +3129,6 @@ public partial class MainWindow : Window
                     Application.Current.Shutdown();
                     return;
                 }
-                if (action == "fps-test")   // test: can we read frame events, and how many frames does the island itself show
-                {
-                    var ok = _fps.Start();
-                    Kick(6);
-                    await Task.Delay(6000);
-                    var we = System.Diagnostics.Process.GetProcessesByName("wallpaper64").FirstOrDefault(); Log.Write($"fps-test: started={ok} denied={_fps.AccessDenied} own={_fps.FpsOf(Environment.ProcessId)} wallpaper={(we != null ? _fps.FpsOf(we.Id) : null)}");
-                    _fps.Stop();
-                    return;
-                }
                 if (action == "clean-test")   // test: clean desktop on for 4 s, then back
                 {
                     bool was = CleanDesktop.TaskbarAutoHide, icons = CleanDesktop.IconsVisible;
@@ -3397,8 +3313,7 @@ public partial class MainWindow : Window
             ShutdownChat();
             ShutdownMusicPlayer();
             _settings.Save();
-            _fps.Dispose();
-            if (_recording.IsRecording) _recording.Stop();
+                if (_recording.IsRecording) _recording.Stop();
             return;
         }
         for (int id = 1; id <= 7; id++) Native.UnregisterHotKey(_hwnd, id);
@@ -3410,7 +3325,6 @@ public partial class MainWindow : Window
         MagCapture.MarkClean();   // a normal exit: Windows did not take us down inside the magnifier
         StartupGuard.Done();
         FocusMode.End(); // never leave Windows notifications switched off
-        _fps.Dispose();
         ShutdownControlCenter(); // taskbar and desktop icons come back
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         if (_recording.IsRecording) _recording.Stop();
@@ -4298,7 +4212,6 @@ public partial class MainWindow : Window
 
     // ================================================================ fullscreen & topmost
 
-    private bool _gameMode;
     private int _menusOpen;
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr h);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);   // context menus of ours that are open right now
@@ -4311,24 +4224,12 @@ public partial class MainWindow : Window
         var fg = Native.GetForegroundWindow();
         if (fg != IntPtr.Zero && fg != _hwnd && !OwnsWindow(fg)) _lastExternalWindow = fg;
 
-        // a game or a full-screen program is in front. Either switch needs to know it: "hide in full screen",
-        // or "FPS and load in games" (the two exclude each other, so asking only when the first one is on
-        // meant the game pill never appeared for anyone who chose FPS)
+        // a game or a full-screen program is in front: "hide in full screen" hides the island, and a game also puts the effects to rest
         _fullscreenFront = _hwnd != IntPtr.Zero && (_testFullscreen ?? Native.IsFullscreenAppActive(_hwnd));   // also: the island steps aside for the cursor
-        bool fullscreenApp = (_settings.HideInFullscreen || _settings.GameStats) && _fullscreenFront;
-        // game mode: keep a tiny stats pill instead of hiding completely
-        bool game = _demoGame || (fullscreenApp && _settings.GameStats && IsGameWindow(fg));
-        // with the FPS switch on, a full-screen program that isn't a game (a browser video, a slideshow) gets "hide in full screen", which the FPS switch stands in for
-        bool fullscreen = fullscreenApp && (_settings.HideInFullscreen || (_settings.GameStats && !game));
-        if (game != _gameMode)
-        {
-            _gameMode = game;
-            OnGameModeChanged(game);
-            if (_mode == Mode.Compact) MorphTo(TargetSize(Mode.Compact));
-        }
+        bool fullscreen = _settings.HideInFullscreen && _fullscreenFront;
         // also hide in front of the programs chosen in Settings (exe names)
-        bool fs = (fullscreen && !game) || IsHiddenApp(fg) || _demoHide;
-        SetGameFront(game || _fullscreenFront && !Native.IsZoomed(fg) && IsGameWindow(fg, onlyListed: false));   // (a maximized window over a hidden taskbar is no game)
+        bool fs = fullscreen || IsHiddenApp(fg) || _demoHide;
+        SetGameFront(_fullscreenFront && !Native.IsZoomed(fg) && IsGameWindow(fg));   // (a maximized window over a hidden taskbar is no game)
         if (fs != _fullscreenHidden)
         {
             _fullscreenHidden = fs;

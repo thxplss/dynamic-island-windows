@@ -111,11 +111,6 @@ public partial class MainWindow
         var lives = new List<(string Id, string? Icon, string? Text, double Ring, Brush Brush)>();
         if (!_recording.IsRecording)   // recording owns the pill (red dot + elapsed, see OnTick)
         {
-            if (_gameMode && _stats.Last is { } gs)
-            {
-                if (_gameText == null || _tickCount % 4 == 0) _gameText = GameStatsText(gs);   // once a second: every change redraws the window over the game
-                lives.Add(("game", "\uE7FC", _gameText, -1, ringBrush));
-            }
             if (_timer.Active)
             {
                 var b = _timer.Kind == TimerKind.Pomodoro && !_timer.PomodoroWork ? (Brush)FindResource("AccentBlue") : ringBrush;
@@ -267,7 +262,7 @@ public partial class MainWindow
             _downloadsBusy = true;
             _ = Task.Run(() => { try { _downloads.Poll(); } catch (Exception ex) { Log.Error("downloads: poll", ex); } }).ContinueWith(_ => _downloadsBusy = false);
         }
-        if (_settings.ShowProgress && !_gameMode && _demoMedia == null && !_progressBusy)
+        if (_settings.ShowProgress && _demoMedia == null && !_progressBusy)
         {
             _progressBusy = true;
             _ = Task.Run(_progress.Scan).ContinueWith(t =>
@@ -330,7 +325,7 @@ public partial class MainWindow
         }
 
         bool systemVisible = _mode == Mode.Expanded && TabSystem.IsChecked == true;
-        if ((_gameMode || systemVisible) && !_statsBusy)
+        if (systemVisible && !_statsBusy)
         {
             _statsBusy = true;
             await Task.Run(_stats.Sample);

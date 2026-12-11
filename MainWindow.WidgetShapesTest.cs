@@ -284,7 +284,6 @@ public partial class MainWindow
         void Check(string what, bool ok) { if (!ok) fails++; Log.Write($"settingstest: {what} -> {(ok ? "ok" : "FAIL")}"); }
         await Task.Delay(3000);
         _settings.HideInApps = ["Zoom", "Minecraft"];   // made-up programs in the lists, not the user's
-        _settings.GameStatsApps = [];
         _settings.LiteGraphics = false;
         _settings.NewYearMode = "on"; _settings.Garland = "lights"; _settings.NewYearSnow = true; _settings.NewYearSnowfall = false; _settings.NewYearFrost = true;
         ApplyNewYear();

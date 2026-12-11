@@ -176,9 +176,6 @@ public partial class MainWindow
         ClaudeGlowSwitch.IsChecked = _settings.ClaudeGlow;
         CleanDesktopSwitch.IsChecked = _settings.CleanDesktop;
         HandDrawnSwitch.IsChecked = _settings.HandDrawn;
-        GameStatsSwitch.IsChecked = _settings.GameStats;
-        GameOnlyListedSwitch.IsChecked = _settings.GameStatsOnlyListed;
-        RefreshGameAppsBlock();
         LockSwitch.IsChecked = _settings.LockPosition;
         SmartSwitch.IsChecked = _settings.SmartIsland;
         FillHideAppPicker();
@@ -213,7 +210,6 @@ public partial class MainWindow
         CommandHotkeyBox.SelectedIndex = Array.FindIndex(CommandHotkeys, h => h.Name == _settings.CommandHotkey) is int ci && ci >= 0 ? ci : CommandHotkeys.Length;
         CommandHotkeyStatus.Text = CommandHotkeyHint();
         DonateButton.Visibility = DonateUrl.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RefreshFpsAccess();
         KaraokeSwitch.IsChecked = _settings.Karaoke;
         PlayerVolumeSwitch.IsChecked = _settings.PlayerVolumeLink;
         RefreshPlayerLinkStatus();
@@ -316,9 +312,6 @@ public partial class MainWindow
 
     private void Behavior_Click(object sender, RoutedEventArgs e)
     {
-        // "hide in fullscreen" and "FPS in games" exclude each other: turning one on turns the other off
-        if (sender == FullscreenSwitch && FullscreenSwitch.IsChecked == true) GameStatsSwitch.IsChecked = false;
-        if (sender == GameStatsSwitch && GameStatsSwitch.IsChecked == true) FullscreenSwitch.IsChecked = false;
         _settings.ExpandOnHover = HoverSwitch.IsChecked == true;
         _settings.WhileAwaySummary = WhileAwaySwitch.IsChecked == true;
         _settings.PlayerVolumeLink = PlayerVolumeSwitch.IsChecked == true;
@@ -329,9 +322,6 @@ public partial class MainWindow
             if (!_place.PlacePerApp && _placeOwner != null) { _placeOwner = null; FloatToPlace(); }   // off: back to the usual place
         }
         _settings.HideInFullscreen = FullscreenSwitch.IsChecked == true;
-        _settings.GameStats = GameStatsSwitch.IsChecked == true;
-        _settings.GameStatsOnlyListed = GameOnlyListedSwitch.IsChecked == true;
-        RefreshGameAppsBlock();
         Remeasure();
         _settings.LockPosition = LockSwitch.IsChecked == true;
         _settings.SmartIsland = SmartSwitch.IsChecked == true;
@@ -357,12 +347,6 @@ public partial class MainWindow
         RefreshNotifyHint();
         _settings.MirrorAllApps = NotifyAllSwitch.IsChecked == true;
         _settings.Save();
-    }
-
-    private void RefreshGameAppsBlock()
-    {
-        GameAppsBlock.Visibility = _settings.GameStats ? Visibility.Visible : Visibility.Collapsed;
-        GameAppsList.Visibility = _settings.GameStatsOnlyListed ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Why messages may not show up: the notification center is off, or no access.</summary>

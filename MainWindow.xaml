@@ -1291,37 +1291,6 @@
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
                                Text="На экране блокировки Windows программы показывать ничего не могут, поэтому остров рассказывает потом: сообщения, звонки и другие уведомления, пришедшие, пока ПК был заблокирован."/>
                     <CheckBox x:Name="FullscreenSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Прятать в играх и полноэкранном режиме"/>
-                    <CheckBox x:Name="GameStatsSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="В играх показывать FPS и нагрузку вместо полного скрытия"/>
-                    <StackPanel x:Name="GameAppsBlock" Margin="18,0,0,0">
-                      <CheckBox x:Name="GameOnlyListedSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Только в выбранных программах"/>
-                      <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,8"
-                                 Text="Браузеры и Проводник никогда не считаются играми: поверх них во весь экран остров просто прячется"/>
-                      <StackPanel x:Name="GameAppsList">
-                        <WrapPanel x:Name="GameAppChips"/>
-                        <TextBlock x:Name="GameAppsEmpty" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
-                                   Text="Добавьте свои игры: выберите запущенную игру в списке или найдите её .exe или папку на диске — подойдёт любая игра"/>
-                        <DockPanel Margin="0,0,0,6">
-                          <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Padding="12,6" Margin="8,0,0,0" Content="Добавить" Click="GameAppAdd_Click"/>
-                          <ComboBox x:Name="GameAppPicker" Style="{StaticResource SoftCombo}" ToolTip="Программы, запущенные сейчас"/>
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                          <TextBlock Text="Или выберите на диске:" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center" Margin="2,0,8,0"/>
-                          <Button Style="{StaticResource GhostPill}" Padding="12,5" Margin="0,0,6,0" Content="Программа…" Click="GameAppProgram_Click"
-                                  ToolTip="Любой .exe — даже если программа сейчас не запущена"/>
-                          <Button Style="{StaticResource GhostPill}" Padding="12,5" Content="Папка…" Click="GameAppFolder_Click"
-                                  ToolTip="Всё, что запускается из этой папки (например, папка с игрой)"/>
-                        </StackPanel>
-                      </StackPanel>
-                    </StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                      <Button x:Name="FpsGrantButton" DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Padding="12,5"
-                              Content="Разрешить" Visibility="Collapsed" Click="FpsGrant_Click"/>
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="FpsStatus" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
-                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"
-                                   Text="Поверх игр в «эксклюзивном полноэкранном» режиме ничего показать нельзя — выберите «Оконный без рамки»."/>
-                      </StackPanel>
-                    </DockPanel>
                   </StackPanel>
                 </Border>
                   </StackPanel>
