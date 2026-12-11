@@ -425,10 +425,15 @@ public partial class MainWindow
         if (due.Count == 0) return;
         foreach (var r in due) r.Notified = true;
         _settings.Save();
+        PlayChime();   // once; the notices go to every island
+        foreach (var w in Application.Current.Windows.OfType<MainWindow>()) w.ShowReminders(due, now);
+    }
+
+    private void ShowReminders(List<Reminder> due, DateTime now)
+    {
         var warm = (Brush)FindResource("Warm");
         void Open() => OpenTab(TabCalendar);
         var late = due.Where(r => now - r.When > TimeSpan.FromMinutes(2)).ToList();
-        PlayChime();
         foreach (var r in due.Except(late))
             ShowToast("", L.T("Напоминание"), r.Title, Open, warm, ms: 8000, keep: true);
         if (late.Count == 1)

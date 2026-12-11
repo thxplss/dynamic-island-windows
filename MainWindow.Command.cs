@@ -18,7 +18,7 @@ public partial class MainWindow
 {
     private sealed record CommandItem(string Title, string Subtitle, string Glyph, Action Run, string? IconPath = null);
 
-    private readonly AppIndex _apps = new();
+    private AppIndex _apps = new();   // one index for both islands (the second takes the first one's)
     private List<CommandItem> _cmdItems = [];
     private int _cmdIndex;
 

@@ -363,6 +363,10 @@
               <Border x:Name="HomeSessions" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="12,8" Visibility="Collapsed">
                 <StackPanel x:Name="HomeSessionRows"/>
               </Border>
+              <!-- the git repositories: branch, what is not sent, what is not committed -->
+              <Border x:Name="HomeGit" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="12,8" Visibility="Collapsed">
+                <StackPanel x:Name="HomeGitRows"/>
+              </Border>
               <!-- the networks (Tailscale, ZeroTier) and the hosts being watched -->
               <Border x:Name="HomeNet" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="10,8" Visibility="Collapsed">
                 <WrapPanel x:Name="HomeNetChips"/>
@@ -1217,7 +1221,17 @@
                       <CheckBox x:Name="HomeAppsChip" Style="{StaticResource ChipToggle}" Content="Приложения" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeNetChip" Style="{StaticResource ChipToggle}" Content="Сеть" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeClaudeChip" Style="{StaticResource ChipToggle}" Content="Сессии Claude" Click="HomeLayout_Click"/>
+                      <CheckBox x:Name="HomeGitChip" Style="{StaticResource ChipToggle}" Content="Git" Click="HomeLayout_Click"/>
                     </WrapPanel>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="GIT-РЕПОЗИТОРИИ" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Папка репозитория в каждой строке. На главной видно ветку, сколько коммитов не отправлено (↑), не взято (↓) и сколько файлов не закоммичено."/>
+                    <TextBox x:Name="GitReposBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="60"
+                             VerticalScrollBarVisibility="Auto" LostFocus="GitReposBox_LostFocus"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">

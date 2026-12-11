@@ -70,7 +70,7 @@ public partial class MainWindow : Window
         _place = new WindowPlace(_settings, second);
         // a window that closes while it moves must not leave the looks held back for good
         Closed += (_, _) => { if (_rendering) { _rendering = false; CompositionTarget.Rendering -= OnRendering; Ambient.MoveEnded(); } };
-        if (second && Application.Current.MainWindow is MainWindow first) _timer = first._timer;
+        if (second && Application.Current.MainWindow is MainWindow first) { _timer = first._timer; _apps = first._apps; }
         InitializeComponent();
         HomeMissed.Resized += RefitIsland;
         _shrinkTimer.Tick += (_, _) => ShrinkNow();

@@ -1288,5 +1288,8 @@
  "Копировать адрес": "Copy the address",
  "Подключено": "Connected",
  "Отключено": "Disconnected",
- "нажмите, чтобы открыть {0}": "click to open {0}"
+ "нажмите, чтобы открыть {0}": "click to open {0}",
+ "GIT-РЕПОЗИТОРИИ": "GIT REPOSITORIES",
+ "Папка репозитория в каждой строке. На главной видно ветку, сколько коммитов не отправлено (↑), не взято (↓) и сколько файлов не закоммичено.": "One repository folder per line. Home shows the branch, how many commits are not sent (↑), not taken (↓) and how many files are not committed.",
+ "нет репозитория": "no repository"
 }

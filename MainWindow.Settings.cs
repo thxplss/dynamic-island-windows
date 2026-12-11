@@ -222,6 +222,8 @@ public partial class MainWindow
         HomeWeatherChip.IsChecked = _settings.HomeWeather;
         HomeNetChip.IsChecked = _settings.HomeNet;
         HomeClaudeChip.IsChecked = _settings.HomeClaude;
+        HomeGitChip.IsChecked = _settings.HomeGit;
+        GitReposBox.Text = string.Join(Environment.NewLine, _settings.GitRepos);
         NetHostsBox.Text = string.Join(Environment.NewLine, _settings.NetHosts);
         NetAlertsSwitch.IsChecked = _settings.NetAlerts;
         UsbAlertsSwitch.IsChecked = _settings.UsbAlerts;
@@ -304,10 +306,12 @@ public partial class MainWindow
         _settings.HomeApps = HomeAppsChip.IsChecked == true;
         _settings.HomeNet = HomeNetChip.IsChecked == true;
         _settings.HomeClaude = HomeClaudeChip.IsChecked == true;
+        _settings.HomeGit = HomeGitChip.IsChecked == true;
         _settings.Save();
         BuildHome();
         ApplyNetSetting();
         RenderSessions();
+        ApplyGitSetting();
     }
 
     private void Behavior_Click(object sender, RoutedEventArgs e)

@@ -55,6 +55,9 @@ public sealed class Settings
     public bool NetAlerts { get; set; } = true;
     /// <summary>The list of Claude Code / Codex sessions on Home (working, waiting for you, done).</summary>
     public bool HomeClaude { get; set; } = true;
+    /// <summary>The git repositories on Home: one folder per line.</summary>
+    public bool HomeGit { get; set; } = true;
+    public List<string> GitRepos { get; set; } = [];
     /// <summary>A notice when a USB device is plugged in or taken out, with the program that goes with it.</summary>
     public bool UsbAlerts { get; set; } = true;
 

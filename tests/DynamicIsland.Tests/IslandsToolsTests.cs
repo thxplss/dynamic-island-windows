@@ -149,3 +149,21 @@ public class NetAlertTests
         Assert.Empty(Look("flaky", true));                          // and nothing to take back
     }
 }
+
+public class GitStatusTests
+{
+    [Fact]
+    public void ReadsBranchAheadBehindAndDirtyFiles()
+    {
+        const string text = "# branch.oid abc\n# branch.head dual-monitor\n# branch.upstream origin/dual-monitor\n# branch.ab +5 -2\n1 .M N... 100644 100644 100644 a b MainWindow.cs\n? new.txt\n";
+        var r = GitStatus.Parse("atoll", @"C:\x\atoll", text);
+        Assert.Equal(("dual-monitor", 5, 2, 2, true), (r.Branch, r.Ahead, r.Behind, r.Dirty, r.Ok));
+    }
+
+    [Fact]
+    public void ACleanBranchWithoutAnUpstreamIsJustItsName()
+    {
+        var r = GitStatus.Parse("x", @"C:\x", "# branch.oid abc\n# branch.head main\n");
+        Assert.Equal(("main", 0, 0, 0), (r.Branch, r.Ahead, r.Behind, r.Dirty));
+    }
+}
