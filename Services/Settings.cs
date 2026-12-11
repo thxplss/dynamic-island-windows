@@ -103,8 +103,8 @@ public sealed class Settings
     public int PillExtra { get; set; }
     /// <summary>The middle of the idle pill: "time", "timedate" or "date".</summary>
     public string PillClock { get; set; } = "time";
-    /// <summary>The right side of the idle pill: "battery" or "none".</summary>
-    public string PillRight { get; set; } = "none";
+    /// <summary>The right side of the idle pill: "status" (Tailscale and Claude sessions), "battery" or "none".</summary>
+    public string PillRight { get; set; } = "status";
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
     public List<string> HiddenTabs { get; set; } = [];

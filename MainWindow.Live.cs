@@ -183,6 +183,7 @@ public partial class MainWindow
         if (text != null && text.Length > 18)   // keep the pill compact
         {
             if (_pillBattery != null) _pillBattery.Visibility = Visibility.Collapsed;
+            if (_pillStatus != null) { _pillStatus.Visibility = Visibility.Collapsed; _pillStatusKey = ""; }
         }
 
         if (_mode == Mode.Compact && !_hidden)

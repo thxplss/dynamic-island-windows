@@ -368,7 +368,7 @@ public partial class MainWindow
         reset.Click += (_, _) => ResetPillSize();
         var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         buttons.Children.Add(size); buttons.Children.Add(reset);
-        var right = new List<(string, string)>();
+        var right = new List<(string, string)> { ("status", L.T("Статус")) };
         if (BatteryPercent() >= 0) right.Add(("battery", L.T("Батарея")));
         right.Add(("none", L.T("Ничего")));
         IslandTopHost.Children.Add(SettingsTile(L.T("ПИЛЮЛЯ"),
@@ -483,10 +483,54 @@ public partial class MainWindow
         catch { return -1; }
     }
 
-    /// <summary>The right side of the idle pill: weather, battery or nothing (music's bars take the place while it plays).</summary>
+    /// <summary>The right side of the idle pill: the status, the battery or nothing (music's bars take the place while it plays).</summary>
+    private StackPanel? _pillStatus;
+    private System.Windows.Shapes.Ellipse? _pillNetDot;
+    private TextBlock? _pillClaude;
+    private string _pillStatusKey = "";
+
+    /// <summary>
+    /// "Status": a dot for Tailscale (green up, red down) and, while a Claude Code or Codex session works or waits for you,
+    /// a mark with how many (orange working, yellow waiting). Nothing shows where there is nothing to say.
+    /// </summary>
+    private void UpdatePillStatus(bool playing)
+    {
+        if (_pillStatus == null)
+        {
+            _pillNetDot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Visibility = Visibility.Collapsed };
+            _pillClaude = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _pillStatus = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _pillStatus.Children.Add(_pillNetDot);
+            _pillStatus.Children.Add(_pillClaude);
+            CompactRight.Children.Add(_pillStatus);
+        }
+        var ts = NetStatus.Latest?.Tailscale;
+        int working = 0, waiting = 0;
+        foreach (var s in ClaudeSessions.Snapshot())
+        {
+            if (s.State == SessionState.Working) working++;
+            else if (s.State == SessionState.Waiting) waiting++;
+        }
+        // only when something changed: this runs every tick
+        var key = $"{ts?.Up}|{working}|{waiting}";
+        if (key == _pillStatusKey) return;
+        _pillStatusKey = key;
+        _pillNetDot!.Visibility = ts == null ? Visibility.Collapsed : Visibility.Visible;
+        if (ts != null) _pillNetDot.Fill = ts.Up == true ? NetGreen : NetRed;
+        int n = working + waiting;
+        _pillClaude!.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _pillClaude.Text = "✳" + (n > 1 ? " " + n : "");
+        _pillClaude.Foreground = waiting > 0 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x0A)) : (Brush)FindResource("ClaudeOrange");
+        _pillStatus.Margin = new Thickness(0, 0, 8, 0);
+        _pillStatus.Visibility = ts != null || n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefitIsland();
+    }
+
     private void UpdatePillRight()
     {
         bool playing = _lastMedia?.IsPlaying == true;
+        if (_settings.PillRight == "status") UpdatePillStatus(playing);
+        else if (_pillStatus != null) { _pillStatus.Visibility = Visibility.Collapsed; _pillStatusKey = ""; }
         int battery = _settings.PillRight == "battery" ? (_demoMedia != null ? 87 : BatteryPercent()) : -1;
         if (battery < 0) { if (_pillBattery != null) _pillBattery.Visibility = Visibility.Collapsed; return; }
         if (_pillBattery == null)

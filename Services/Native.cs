@@ -113,9 +113,13 @@ internal static class Native
     /// </summary>
     public static bool IsFullscreenAppActive(IntPtr ours)
     {
-        // D3D exclusive fullscreen or presentation mode
+        // D3D exclusive fullscreen or presentation mode: Windows does not say on which screen, so the window in front does:
+        // a game on one screen leaves the island on the other one alone
         if (SHQueryUserNotificationState(out int state) == 0 && (state == 3 || state == 4))
-            return true;
+        {
+            var front = GetForegroundWindow();
+            return front == IntPtr.Zero || front == ours || OnSameMonitor(front, ours);
+        }
 
         var fg = GetForegroundWindow();
         if (fg == IntPtr.Zero || fg == ours) return false;
@@ -135,6 +139,9 @@ internal static class Native
         return r.Left <= mi.rcMonitor.Left && r.Top <= mi.rcMonitor.Top &&
                r.Right >= mi.rcMonitor.Right && r.Bottom >= mi.rcMonitor.Bottom;
     }
+
+    /// <summary>Are the two windows (mostly) on the same screen?</summary>
+    public static bool OnSameMonitor(IntPtr a, IntPtr b) => MonitorFromWindow(a, 2) == MonitorFromWindow(b, 2);
 
     [DllImport("user32.dll")]
     public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);

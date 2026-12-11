@@ -18,6 +18,7 @@ public partial class MainWindow
     private bool IsHiddenApp(IntPtr fg)
     {
         if (_settings.HideInApps.Count == 0 || fg == IntPtr.Zero || fg == _hwnd) return false;
+        if (!Native.OnSameMonitor(fg, _hwnd)) return false;   // the program is on the other screen: this island stays
         Native.GetWindowThreadProcessId(fg, out uint pid);
         if (pid == 0 || pid == (uint)Environment.ProcessId) return false;
         if (pid != _hiddenPid)
