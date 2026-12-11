@@ -1250,6 +1250,9 @@
                                Text="Передвиньте остров, пока программа впереди, — он запомнит это место и будет сам уезжать туда, когда она впереди. «Выровнять по центру» в меню острова возвращает этой программе обычное место."/>
                     <CheckBox x:Name="LockSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Закрепить на месте (не перетаскивать)"/>
                     <CheckBox x:Name="MonitorSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Переходить на монитор, где сейчас курсор"/>
+                    <CheckBox x:Name="DualSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Остров на каждом мониторе"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
+                               Text="На втором мониторе появляется свой остров: его можно двигать и прятать отдельно. Оформление и настройки общие. Горячие клавиши, значок в трее и связь с Claude Code остаются у первого острова. Переход за курсором при этом выключен."/>
                     <Button Style="{StaticResource AccentPill}" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="14,7"
                             Click="ResetPosition_Click" ToolTip="Поставить остров ровно по центру вверху экрана">
                       <StackPanel Orientation="Horizontal">

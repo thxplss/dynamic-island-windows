@@ -15,15 +15,18 @@ public partial class MainWindow
     {
         ClaudeCopyButton.Label = L.T("Копировать");
         PerfReportButton.Label = L.T("Скопировать отчёт о плавности");
-        _bridge.PermissionRequested += req => Dispatcher.BeginInvoke(() => EnqueuePermission(req));
-        _bridge.Notified += n => Dispatcher.BeginInvoke(() => OnClaudeNotice(n));
-        _bridge.PlanChanged += p => Dispatcher.BeginInvoke(() => ShowClaudePlan(p));
-        _bridge.EventArrived += agent => Dispatcher.BeginInvoke(() => OnHookEvent(agent));
-        _bridge.CheckArrived += nonce => { lock (_hookChecks) if (_hookChecks.Remove(nonce, out var done)) done.TrySetResult(); };
         _planFade.Tick += (_, _) => { _planFade.Stop(); ClaudePlanTile.Visibility = Visibility.Collapsed; RefitIsland(); };
-        _bridge.Start();
-        // test and picture runs leave the user's ~/.claude and ~/.codex alone
-        if (!App.TestRun) ClaudeHooks.RefreshScript();
+        if (!IsSecond)   // the hooks' server is one per PC: the first island answers Claude Code
+        {
+            _bridge.PermissionRequested += req => Dispatcher.BeginInvoke(() => EnqueuePermission(req));
+            _bridge.Notified += n => Dispatcher.BeginInvoke(() => OnClaudeNotice(n));
+            _bridge.PlanChanged += p => Dispatcher.BeginInvoke(() => ShowClaudePlan(p));
+            _bridge.EventArrived += agent => Dispatcher.BeginInvoke(() => OnHookEvent(agent));
+            _bridge.CheckArrived += nonce => { lock (_hookChecks) if (_hookChecks.Remove(nonce, out var done)) done.TrySetResult(); };
+            _bridge.Start();
+            // test and picture runs leave the user's ~/.claude and ~/.codex alone
+            if (!App.TestRun) ClaudeHooks.RefreshScript();
+        }
         FillChatProviders();
     }
 

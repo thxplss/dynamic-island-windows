@@ -28,6 +28,10 @@ public partial class MainWindow : Window
     private const double CompactHeight = 36;
 
     private readonly Settings _settings = Settings.Current;
+    /// <summary>Where this island is (the second island, on the other monitor, has a place of its own).</summary>
+    private readonly WindowPlace _place;
+    /// <summary>The second island: a real window of its own on another monitor. It leaves what exists once per PC (tray, shortcuts, servers) to the first.</summary>
+    internal bool IsSecond { get; }
     private readonly Random _rng = new();
 
     // size morph: slightly underdamped = soft liquid overshoot
@@ -60,8 +64,10 @@ public partial class MainWindow : Window
     private Forms.NotifyIcon? _tray;
     private IntPtr _hwnd;
 
-    public MainWindow(string[] args)
+    public MainWindow(string[] args, bool second = false)
     {
+        IsSecond = second;
+        _place = new WindowPlace(_settings, second);
         InitializeComponent();
         HomeMissed.Resized += RefitIsland;
         _shrinkTimer.Tick += (_, _) => ShrinkNow();
@@ -81,11 +87,12 @@ public partial class MainWindow : Window
         foreach (var ev in new[] { PreviewMouseLeftButtonDownEvent, PreviewMouseLeftButtonUpEvent, MouseLeaveEvent })
         {
             bool down = ev == PreviewMouseLeftButtonDownEvent;
-            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Primitives.ButtonBase), ev, new RoutedEventHandler((s, _) => SwellPill((FrameworkElement)s, down)));
+            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Primitives.ButtonBase), ev, new RoutedEventHandler((s, _) => { if (IsMine(s)) SwellPill((FrameworkElement)s, down); }));
         }
         // every context menu of the island (right click, voices, apps, themes): above the island while it is open
         EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler((m, _) =>
         {
+            if (!IsMine(m)) return;
             _menusOpen++;
             if (PresentationSource.FromVisual((Visual)m) is System.Windows.Interop.HwndSource src) Native.KeepTopmost(src.Handle);
             // it grows out of a pill (Dynamic menu), its glass with it
@@ -93,7 +100,7 @@ public partial class MainWindow : Window
         }));
         // menus are glass where Windows can blur (and the person hasn't turned transparency off)
         Application.Current.Resources["MenuBg"] = new SolidColorBrush(MenuGlass ? Color.FromArgb(0xA8, 0x1E, 0x1E, 0x24) : Color.FromArgb(0xF2, 0x1E, 0x1E, 0x22));
-        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((_, _) => _menusOpen = Math.Max(0, _menusOpen - 1)));
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((m, _) => { if (IsMine(m)) _menusOpen = Math.Max(0, _menusOpen - 1); }));
 
         PlaceWindow();
         _tick.Tick += (_, _) => Measure("tick", OnTick);
@@ -120,6 +127,18 @@ public partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
+    /// <summary>
+    /// Class handlers are registered once per window, so with two islands each hears the other's buttons and menus:
+    /// a thing belongs to the window it sits in (a menu with no owner is the first island's).
+    /// </summary>
+    private bool IsMine(object? what)
+    {
+        DependencyObject? d = what as DependencyObject;
+        if (d is ContextMenu cm) d = cm.PlacementTarget ?? (DependencyObject)cm;
+        var w = d == null ? null : Window.GetWindow(d);
+        return w == null ? !IsSecond : ReferenceEquals(w, this);
+    }
+
     private async Task OnLoadedAsync(string[] args)
     {
 #if DEBUG   // tests, pictures and demo videos: not in the release build
@@ -135,7 +154,7 @@ public partial class MainWindow : Window
         // the last start never got as far as showing the island: light graphics before any glass or effect runs
         // (only for this start, unless two starts in a row failed: being closed in its first seconds — by the setup, a
         // shutdown — once switched light graphics on for good, and the island looked worse ever after)
-        bool rescued = StartupGuard.PreviousFailed && _settings.LiteGraphics != true;
+        bool rescued = !IsSecond && StartupGuard.PreviousFailed && _settings.LiteGraphics != true;
         var liteBefore = _settings.LiteGraphics;
         if (rescued)
         {
@@ -146,7 +165,8 @@ public partial class MainWindow : Window
         }
         // up for a few seconds: this start counts as good
         var up = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        up.Tick += (_, _) =>
+        if (IsSecond) up.Tick += (_, _) => up.Stop();
+        else up.Tick += (_, _) =>
         {
             up.Stop(); StartupGuard.Done();
             if (rescued && _settings.StartRescues < 2) { _settings.LiteGraphics = liteBefore; _settings.Save(); Log.Write("start: light graphics back as they were (from the next start)"); }
@@ -160,7 +180,7 @@ public partial class MainWindow : Window
         Safely("home", InitHome);
         Safely("settings page", InitSettingsPage);
         Safely("buddy", InitBuddyReactions);
-        Safely("updates", InitUpdates);
+        if (!IsSecond) Safely("updates", InitUpdates);
         Safely("control center", InitControlCenter);
         Safely("apps", InitApps);
         Safely("photo", ApplyPhoto);
@@ -170,9 +190,9 @@ public partial class MainWindow : Window
         Safely("claude", InitClaude);
         Safely("recording", InitRecording);
         Safely("extras", InitExtras);
-        Safely("phones", InitPhones);
+        if (!IsSecond) Safely("phones", InitPhones);
         Safely("while away", InitWhileAway);
-        Safely("media link", InitMediaLink);
+        if (!IsSecond) Safely("media link", InitMediaLink);
 
         OnTick();
         _tick.Start();
@@ -180,13 +200,14 @@ public partial class MainWindow : Window
         _gaze.Start();
         _watch.Start();
         ScheduleBlink();
-        Safely("tray", CreateTray);
+        if (!IsSecond) Safely("tray", CreateTray);
+        if (IsSecond) Safely("two islands", InitSecondIsland); else Safely("two islands", InitFirstIsland);
 
         if (rescued)
             _ = Dispatcher.InvokeAsync(() => ShowToast("\uE7BA", L.T("Включена облегчённая графика"),
                 L.T("Прошлый запуск не удался, поэтому эффекты выключены. Вернуть: Настройки → Внешний вид → Графика."), ms: 8000),
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        if (_settings.Hidden) HideIsland(animate: false);
+        if (_place.Hidden) HideIsland(animate: false);
 
 #if DEBUG   // tests, pictures and demo videos: not in the release build
         int i = Array.IndexOf(args, "--expand");
@@ -765,31 +786,31 @@ public partial class MainWindow : Window
                     _testWindowUnder = false;
 
                     // put away at a program's place: the usual place stays the usual one; back at the place of whoever is in front
-                    _settings.PlacePerApp = true; _testFrontApps = true;
+                    _place.PlacePerApp = true; _testFrontApps = true;
                     double home0 = Left + Width / 2;
-                    _settings.CenterX = home0; _settings.Top = Top;
-                    _settings.AppPlaces["telegram"] = [home0 - 300, Top];
+                    _place.CenterX = home0; _place.Top = Top;
+                    _place.AppPlaces["telegram"] = [home0 - 300, Top];
                     OnFrontApp("telegram"); await Task.Delay(1500);
                     HideIsland(animate: true); await Task.Delay(1200);
-                    Log.Write($"yieldtest: hidden at a program's place: the usual place moved by {_settings.CenterX - home0:+0;-0;0} px -> {(Math.Abs(_settings.CenterX!.Value - home0) < 2 ? "ok" : "FAIL")}");
+                    Log.Write($"yieldtest: hidden at a program's place: the usual place moved by {_place.CenterX - home0:+0;-0;0} px -> {(Math.Abs(_place.CenterX!.Value - home0) < 2 ? "ok" : "FAIL")}");
                     OnFrontApp("chrome"); ShowIsland(); await Task.Delay(1800);
                     Log.Write($"yieldtest: shown with another program in front: centre {Left + Width / 2 - home0:+0;-0;0} px from usual -> {(Math.Abs(Left + Width / 2 - home0) < 3 ? "ok" : "FAIL")}");
-                    _settings.AppPlaces.Remove("telegram");
+                    _place.AppPlaces.Remove("telegram");
                     OnFrontApp(null); await Task.Delay(1500);
 
                     // a place for each program
-                    _settings.PlacePerApp = true; _testFrontApps = true;
+                    _place.PlacePerApp = true; _testFrontApps = true;
                     double usual = Left + Width / 2;
-                    _settings.AppPlaces["telegram"] = [usual - 300, Top];
+                    _place.AppPlaces["telegram"] = [usual - 300, Top];
                     OnFrontApp("telegram"); await Task.Delay(1500);
                     Log.Write($"yieldtest: Telegram in front: centre {Left + Width / 2 - usual:+0;-0} px from usual, owner={_placeOwner}");
                     OnFrontApp("chrome"); await Task.Delay(1500);
                     Log.Write($"yieldtest: Chrome in front (no place of its own): centre {Left + Width / 2 - usual:+0;-0} px, owner={_placeOwner ?? "usual"}");
                     OnFrontApp("telegram"); await Task.Delay(1500);
                     _px.Snap(Left); _px.Target = Left + 120; _posActive = true; StartRendering(); await Task.Delay(1500);   // as if dragged further while Telegram is in front
-                    Log.Write($"yieldtest: moved 120 px more with Telegram in front: its place now {_settings.AppPlaces["telegram"][0] - usual:+0;-0} px, the usual place {(_settings.CenterX ?? SystemParameters.PrimaryScreenWidth / 2) - usual:+0;-0} px");
+                    Log.Write($"yieldtest: moved 120 px more with Telegram in front: its place now {_place.AppPlaces["telegram"][0] - usual:+0;-0} px, the usual place {(_place.CenterX ?? SystemParameters.PrimaryScreenWidth / 2) - usual:+0;-0} px");
                     AlignIsland(); await Task.Delay(1500);
-                    Log.Write($"yieldtest: 'align' with Telegram in front: its place forgotten={!_settings.AppPlaces.ContainsKey("telegram")}, centre {Left + Width / 2 - usual:+0;-0} px");
+                    Log.Write($"yieldtest: 'align' with Telegram in front: its place forgotten={!_place.AppPlaces.ContainsKey("telegram")}, centre {Left + Width / 2 - usual:+0;-0} px");
                     Application.Current.Shutdown();
                     return;
                 }
@@ -3330,6 +3351,7 @@ public partial class MainWindow : Window
         // the frosted glass photographs the screen behind the island: without this the island would
         // photograph itself (the glass turned opaque a second after opening). Also keeps it out of screenshots.
         ApplyCaptureExclusion();
+        if (IsSecond) return;   // shortcuts and the clipboard are the first island's
         Native.AddClipboardFormatListener(_hwnd);
         uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
         foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R") })
@@ -3441,6 +3463,17 @@ public partial class MainWindow : Window
     {
         if (_shutDown) return;
         _shutDown = true;
+        if (IsSecond)
+        {
+            // what exists once per PC (shortcuts, servers, tray, the focus mode…) stays with the first island
+            _sideToast?.Close();
+            ShutdownChat();
+            ShutdownMusicPlayer();
+            _settings.Save();
+            _fps.Dispose();
+            if (_recording.IsRecording) _recording.Stop();
+            return;
+        }
         for (int id = 1; id <= 7; id++) Native.UnregisterHotKey(_hwnd, id);
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
@@ -3463,8 +3496,9 @@ public partial class MainWindow : Window
 
     private void PlaceWindow()
     {
-        double cx = _settings.CenterX ?? SystemParameters.PrimaryScreenWidth / 2;
-        double top = _settings.Top ?? 0;
+        var (cx, top) = DefaultPlace();
+        cx = _place.CenterX ?? cx;
+        top = _place.Top ?? top;
         MoveWindow(cx - Width / 2, top);
         ClampPosition();
         ApplyDock(animate: false);
@@ -3504,17 +3538,17 @@ public partial class MainWindow : Window
     private void AlignIsland()
     {
         if (_hidden) ShowIsland();
-        if (_settings.PlacePerApp && ForgetAppPlace()) return;
+        if (_place.PlacePerApp && ForgetAppPlace()) return;
         UpdateEdge();
         double cx = _edgeScreen.Left + _edgeScreen.Width / 2, cy = _edgeArea.Top + _edgeArea.Height / 2;
-        if (_settings.Attach is "left" or "right" or "taskbar" && _settings.AttachAt is { Length: 2 } at)
-            _settings.AttachAt = _settings.Attach == "taskbar" ? [BarSpot(new Point(cx, cy)), at[1]] : [at[0], cy];   // the middle of its edge (on the taskbar: its free part)
+        if (_place.Attach is "left" or "right" or "taskbar" && _place.AttachAt is { Length: 2 } at)
+            _place.AttachAt = _place.Attach == "taskbar" ? [BarSpot(new Point(cx, cy)), at[1]] : [at[0], cy];   // the middle of its edge (on the taskbar: its free part)
         else
         {
             var a = Anchor();
             bool primary = Forms.Screen.FromPoint(new System.Drawing.Point((int)(a.X * Dpi), (int)(a.Y * Dpi))).Primary;
-            _settings.CenterX = primary ? null : cx;
-            _settings.Top = primary ? null : _edgeScreen.Top;
+            _place.CenterX = primary ? null : cx;
+            _place.Top = primary ? null : _edgeScreen.Top;
         }
         _settings.Save();
         FollowEdge(animate: true);
@@ -4228,7 +4262,7 @@ public partial class MainWindow : Window
         if (_yield.Reset()) StopYield(reopen: false);   // the gaze loop rests while hidden: the handle would stay see-through
         UpdateAuraVisibility();
         _posActive = false;
-        _settings.Hidden = true;
+        _place.Hidden = true;
         _settings.Save();
 
         void Finish()
@@ -4262,12 +4296,12 @@ public partial class MainWindow : Window
         if (!_hidden) return;
         _hidden = false;
         UpdateAuraVisibility();
-        _settings.Hidden = false;
+        _place.Hidden = false;
         _settings.Save();
 
         Handle.Visibility = Visibility.Collapsed;
-        if (_settings.PlacePerApp && _settings.Attach == "")   // another program may have come to the front meanwhile
-            _placeOwner = _frontApp != null && _settings.AppPlaces.ContainsKey(_frontApp) ? _frontApp : null;
+        if (_place.PlacePerApp && _place.Attach == "")   // another program may have come to the front meanwhile
+            _placeOwner = _frontApp != null && _place.AppPlaces.ContainsKey(_frontApp) ? _frontApp : null;
         ClampPosition();
         Island.Visibility = Visibility.Visible;
         _y.Snap(-AwayDistance(30));

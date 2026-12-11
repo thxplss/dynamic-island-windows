@@ -48,6 +48,11 @@ public sealed class Settings
     public double? Top { get; set; }
     public bool Hidden { get; set; }
 
+    /// <summary>One island on each monitor (the second one is a real window of its own, see <see cref="WindowPlace"/>).</summary>
+    public bool DualMonitor { get; set; }
+    /// <summary>Where the second island is, whether it is swiped away, what it is attached to.</summary>
+    public SecondPlaceData Second { get; set; } = new();
+
     // look
     public bool DarkTheme { get; set; } = true;
     public string IslandColor { get; set; } = "#000000";
@@ -497,6 +502,18 @@ public sealed class Settings
         _saveSoon?.Change(Timeout.Infinite, Timeout.Infinite);
         if (ReadOnly) return;
         Write(Snapshot());
+        RaiseSaved();
+    }
+
+    /// <summary>Raised on the UI thread after the settings were written: the second island looks again at what changed.</summary>
+    [JsonIgnore] public Action? Saved;
+
+    private void RaiseSaved()
+    {
+        var h = Saved;
+        if (h == null) return;
+        var d = System.Windows.Application.Current?.Dispatcher;
+        if (d == null || d.CheckAccess()) h(); else d.BeginInvoke(h);
     }
 
     /// <summary>
@@ -525,7 +542,7 @@ public sealed class Settings
         string? json = null;
         try { json = dispatcher == null || dispatcher.CheckAccess() ? Snapshot() : dispatcher.Invoke(Snapshot); }
         catch (Exception ex) { Log.Write("settings: save soon: " + ex.GetType().Name); }
-        if (json != null) Write(json);
+        if (json != null) { Write(json); RaiseSaved(); }
     }
 
     private string Snapshot()
@@ -552,4 +569,15 @@ public sealed class Settings
             catch (Exception ex) { Log.Write("settings: not saved (" + ex.GetType().Name + ")"); }
         }
     }
+}
+
+/// <summary>What belongs to the second island alone (the rest of the settings is common to both).</summary>
+public sealed class SecondPlaceData
+{
+    public double? CenterX { get; set; }
+    public double? Top { get; set; }
+    public bool Hidden { get; set; }
+    public string Attach { get; set; } = "";
+    public double[]? AttachAt { get; set; }
+    public Dictionary<string, double[]> AppPlaces { get; set; } = [];
 }

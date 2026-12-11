@@ -32,7 +32,7 @@ public partial class MainWindow
 
     private void InitExtras()
     {
-        FocusMode.RecoverAfterCrash();
+        if (!IsSecond) FocusMode.RecoverAfterCrash();
         TimerService.Work = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroWorkMin, 5, 90));
         TimerService.ShortBreak = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroBreakMin, 5, 30));
         TimerService.LongBreak = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroLongMin, 10, 45));
@@ -63,8 +63,11 @@ public partial class MainWindow
         };
         Safely("shell hook", InitShellHook);
         Safely("check page", InitSelfCheck);
-        Safely("widgets", InitWidgets);
-        Safely("welcome", InitWelcome);
+        if (!IsSecond)   // desktop widgets and the first-run steps are once per PC
+        {
+            Safely("widgets", InitWidgets);
+            Safely("welcome", InitWelcome);
+        }
 
         Safely("timer page", InitTimerPage);
         IcsBox.Text = _settings.CalendarIcs;

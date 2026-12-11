@@ -61,6 +61,40 @@ public partial class App : Application
         MainWindow = window;
         window.Closed += (_, _) => Shutdown();
         window.Show();
+
+        // an island on every monitor, when asked: the second is a window of its own, and goes with the monitor
+        _args = e.Args;
+        if (!TestRun)
+        {
+            settings.Saved += SyncSecondIsland;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => Dispatcher.BeginInvoke(SyncSecondIsland, System.Windows.Threading.DispatcherPriority.Background);
+            Dispatcher.BeginInvoke(SyncSecondIsland, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+    }
+
+    private string[] _args = [];
+    private DynamicIsland.MainWindow? _second;
+
+    private void SyncSecondIsland()
+    {
+        bool want = Settings.Current.DualMonitor && System.Windows.Forms.Screen.AllScreens.Length >= 2 && MainWindow is DynamicIsland.MainWindow;
+        if (want && _second == null)
+        {
+            try
+            {
+                var w = _second = new DynamicIsland.MainWindow(_args, second: true);
+                w.Closed += (_, _) => { if (ReferenceEquals(_second, w)) _second = null; };
+                w.Show();
+                Log.Write("two islands: the second island is up");
+            }
+            catch (Exception ex) { _second = null; Log.Write("two islands: the second island did not start: " + ex.GetType().Name + " " + ex.Message); }
+        }
+        else if (!want && _second != null)
+        {
+            var w = _second; _second = null;
+            try { w.Close(); } catch { /* already gone */ }
+            Log.Write("two islands: the second island is closed");
+        }
     }
 
     /// <summary>A test, picture or demo run (--run, --cover, --snapshot…): it must not touch the user's state.</summary>

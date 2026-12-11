@@ -140,7 +140,7 @@ public partial class MainWindow
     /// <summary>Once a second: with "follow the mouse" on, the folded island hops to the monitor you work on.</summary>
     private void WatchMonitor()
     {
-        if (!_settings.FollowMonitor || _dragging || _hidden || _fullscreenHidden || _mode != Mode.Compact || _liveDemo) return;
+        if (!_settings.FollowMonitor || _settings.DualMonitor || _dragging || _hidden || _fullscreenHidden || _mode != Mode.Compact || _liveDemo) return;
         if (Forms.Screen.AllScreens.Length < 2) return;
         double dpi = Dpi;
         var cur = Forms.Screen.FromPoint(Forms.Cursor.Position);
@@ -155,12 +155,12 @@ public partial class MainWindow
         // the same spot on the other screen: as far from its left edge (as a share of its width), as far from its top
         double sx = (c.X * dpi - mine.Bounds.Left) / Math.Max(1, mine.Bounds.Width), sy = (c.Y * dpi - mine.Bounds.Top) / Math.Max(1, mine.Bounds.Height);
         var at = new System.Windows.Point((cur.Bounds.Left + sx * cur.Bounds.Width) / dpi, (cur.Bounds.Top + sy * cur.Bounds.Height) / dpi);
-        if (_settings.Attach != "") _settings.AttachAt = [at.X, at.Y];   // the same edge there, as far along it
+        if (_place.Attach != "") _place.AttachAt = [at.X, at.Y];   // the same edge there, as far along it
         else
         {
             double top = (cur.Bounds.Top + Math.Clamp(Top * dpi - mine.Bounds.Top, 0, Math.Max(0, cur.Bounds.Height - 160))) / dpi;
-            if (_placeOwner != null) _settings.AppPlaces[_placeOwner] = [at.X, top];
-            else { _settings.CenterX = at.X; _settings.Top = top; }
+            if (_placeOwner != null) _place.AppPlaces[_placeOwner] = [at.X, top];
+            else { _place.CenterX = at.X; _place.Top = top; }
         }
         _settings.Save();
         ClampPosition();

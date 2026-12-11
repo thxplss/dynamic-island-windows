@@ -187,6 +187,7 @@ public partial class MainWindow
         LevelsSwitch.IsChecked = _settings.ShowLevels;
         ProgressSwitch.IsChecked = _settings.ShowProgress;
         MonitorSwitch.IsChecked = _settings.FollowMonitor;
+        DualSwitch.IsChecked = _settings.DualMonitor;
         BuildThemeEditor();
         if (CheckHost.IsVisible) _ = RunSelfCheckAsync();
         DiscordSideSwitch.IsChecked = _settings.DiscordSidePill;
@@ -231,7 +232,7 @@ public partial class MainWindow
         HoverSwitch.IsChecked = _settings.ExpandOnHover;
         WhileAwaySwitch.IsChecked = _settings.WhileAwaySummary;
         YieldSwitch.IsChecked = _settings.YieldToCursor;
-        PlacePerAppSwitch.IsChecked = _settings.PlacePerApp;
+        PlacePerAppSwitch.IsChecked = _place.PlacePerApp;
         FullscreenSwitch.IsChecked = _settings.HideInFullscreen;
         AutostartSwitch.IsChecked = Autostart.IsEnabled;
         if (AppPackage.IsPackaged) UninstallButton.Visibility = Visibility.Collapsed;   // Store apps are removed in Windows Settings
@@ -317,10 +318,10 @@ public partial class MainWindow
         _settings.WhileAwaySummary = WhileAwaySwitch.IsChecked == true;
         _settings.PlayerVolumeLink = PlayerVolumeSwitch.IsChecked == true;
         _settings.YieldToCursor = YieldSwitch.IsChecked == true;
-        if (_settings.PlacePerApp != (PlacePerAppSwitch.IsChecked == true))
+        if (_place.PlacePerApp != (PlacePerAppSwitch.IsChecked == true))
         {
-            _settings.PlacePerApp = PlacePerAppSwitch.IsChecked == true;
-            if (!_settings.PlacePerApp && _placeOwner != null) { _placeOwner = null; FloatToPlace(); }   // off: back to the usual place
+            _place.PlacePerApp = PlacePerAppSwitch.IsChecked == true;
+            if (!_place.PlacePerApp && _placeOwner != null) { _placeOwner = null; FloatToPlace(); }   // off: back to the usual place
         }
         _settings.HideInFullscreen = FullscreenSwitch.IsChecked == true;
         _settings.GameStats = GameStatsSwitch.IsChecked == true;
@@ -334,6 +335,7 @@ public partial class MainWindow
         _settings.ShowLevels = LevelsSwitch.IsChecked == true;
         _settings.ShowProgress = ProgressSwitch.IsChecked == true;
         _settings.FollowMonitor = MonitorSwitch.IsChecked == true;
+        _settings.DualMonitor = DualSwitch.IsChecked == true;
         _settings.DiscordSidePill = DiscordSideSwitch.IsChecked == true;
         _settings.ShowDiscordCall = DiscordShowSwitch.IsChecked == true;
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;

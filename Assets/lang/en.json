@@ -1268,5 +1268,7 @@
  "КЛАВИШИ": "SHORTCUTS",
  "Основные": "General",
  "ЗАПУСК": "STARTUP",
- "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMMAND, TRANSLATION, RECORDING"
+ "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMMAND, TRANSLATION, RECORDING",
+ "Остров на каждом мониторе": "An island on each monitor",
+ "На втором мониторе появляется свой остров: его можно двигать и прятать отдельно. Оформление и настройки общие. Горячие клавиши, значок в трее и связь с Claude Code остаются у первого острова. Переход за курсором при этом выключен.": "The second monitor gets an island of its own: it can be moved and swiped away separately. Look and settings are common. Shortcuts, the tray icon and the link with Claude Code stay with the first island. Following the mouse is off meanwhile."
 }

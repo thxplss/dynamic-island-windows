@@ -49,7 +49,7 @@ public partial class MainWindow
     /// <summary>A point on the screen the island belongs to (DIP).</summary>
     private Point Anchor()
     {
-        if (_settings.Attach is "left" or "right" or "taskbar" && _settings.AttachAt is { Length: 2 } at) return new Point(at[0], at[1]);
+        if (_place.Attach is "left" or "right" or "taskbar" && _place.AttachAt is { Length: 2 } at) return new Point(at[0], at[1]);
         var (cx, top) = PlaceOf(_placeOwner);
         return new Point(cx, top + 20);
     }
@@ -67,7 +67,7 @@ public partial class MainWindow
         bool wasInBar = _inBar;
         _edgeTaskbar = IntPtr.Zero;
         _inBar = false;
-        switch (_settings.Attach)
+        switch (_place.Attach)
         {
             case "left": _edge = Edge.Left; _edgeLine = _edgeArea.Left; break;
             case "right": _edge = Edge.Right; _edgeLine = _edgeArea.Right; break;
@@ -336,24 +336,24 @@ public partial class MainWindow
         switch (tag)
         {
             case "side":
-                if (_settings.Attach is not ("left" or "right"))
-                    _settings.Attach = c.X < _edgeScreen.Left + _edgeScreen.Width / 2 ? "left" : "right";
-                _settings.AttachAt = [c.X, c.Y];
+                if (_place.Attach is not ("left" or "right"))
+                    _place.Attach = c.X < _edgeScreen.Left + _edgeScreen.Width / 2 ? "left" : "right";
+                _place.AttachAt = [c.X, c.Y];
                 break;
             case "left" or "right":
-                _settings.Attach = tag;
-                _settings.AttachAt = [c.X, c.Y];
+                _place.Attach = tag;
+                _place.AttachAt = [c.X, c.Y];
                 break;
             case "taskbar":
-                _settings.Attach = tag;
-                _settings.AttachAt = [BarSpot(c), c.Y];
+                _place.Attach = tag;
+                _place.AttachAt = [BarSpot(c), c.Y];
                 break;
             default:
-                _settings.Attach = "";
+                _place.Attach = "";
                 _settings.Docked = tag == "dock";
                 break;
         }
-        if (_settings.Attach != "") _settings.Docked = false;
+        if (_place.Attach != "") _settings.Docked = false;
         _settings.Save();
         ApplyDock(animate: true);
         FollowEdge(animate: true);
@@ -378,7 +378,7 @@ public partial class MainWindow
         return left + width * (centred ? 0.17 : 0.62);
     }
 
-    private string PlacementTag => _settings.Attach switch
+    private string PlacementTag => _place.Attach switch
     {
         "left" or "right" => "side",
         "taskbar" => "taskbar",
@@ -387,7 +387,7 @@ public partial class MainWindow
 
     private void PlacementMenu_Opened(object sender, RoutedEventArgs e)
     {
-        string now = _settings.Attach is "left" or "right" ? _settings.Attach : PlacementTag;
+        string now = _place.Attach is "left" or "right" ? _place.Attach : PlacementTag;
         foreach (var item in PlacementMenu.Items.OfType<System.Windows.Controls.MenuItem>()) item.IsChecked = (string)item.Tag == now;
     }
 
@@ -419,20 +419,20 @@ public partial class MainWindow
         var b = s.Bounds;
         double left = b.Left / k, right = b.Right / k, top = b.Top / k, bottom = b.Bottom / k;
         at = new Point(Math.Clamp(at.X + v.X * 0.07, left + 1, right - 1), Math.Clamp(at.Y + (_edge == Edge.Free ? v.Y * 0.05 : 0), top + 1, bottom - 1));
-        switch (_settings.Attach)
+        switch (_place.Attach)
         {
             case "left" or "right":
-                _settings.Attach = at.X < (left + right) / 2 ? "left" : "right";
-                _settings.AttachAt = [at.X, at.Y];
+                _place.Attach = at.X < (left + right) / 2 ? "left" : "right";
+                _place.AttachAt = [at.X, at.Y];
                 break;
             case "taskbar":
-                _settings.AttachAt = [at.X, at.Y];
+                _place.AttachAt = [at.X, at.Y];
                 break;
             default:
             {
                 double top0 = _settings.Docked ? top : at.Y - IslandH / 2 - IslandTopMargin;
-                if (_placeOwner != null) _settings.AppPlaces[_placeOwner] = [at.X, top0];
-                else { _settings.CenterX = at.X; _settings.Top = top0; }
+                if (_placeOwner != null) _place.AppPlaces[_placeOwner] = [at.X, top0];
+                else { _place.CenterX = at.X; _place.Top = top0; }
                 break;
             }
         }
@@ -549,7 +549,7 @@ public partial class MainWindow
             ApplyNewYear();
         }
         Island.IsHitTestVisible = false; _settings.ExpandOnHover = false; NoClickOutside = true;
-        _settings.YieldToCursor = false; _settings.PlacePerApp = false; _settings.FollowMonitor = false;
+        _settings.YieldToCursor = false; _place.PlacePerApp = false; _settings.FollowMonitor = false;
         await Task.Delay(4000);
         double k = Dpi;
         var scr = Forms.Screen.FromHandle(_hwnd);
@@ -562,8 +562,8 @@ public partial class MainWindow
         async Task Fold() { _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(1700); }
         async Task Put(string attach, bool docked, double x, double y)
         {
-            _settings.Attach = attach; _settings.Docked = docked;
-            if (attach == "") { _settings.CenterX = x; _settings.Top = y; } else _settings.AttachAt = [x, y];
+            _place.Attach = attach; _settings.Docked = docked;
+            if (attach == "") { _place.CenterX = x; _place.Top = y; } else _place.AttachAt = [x, y];
             ApplyDock(animate: false); ClampPosition(); await Task.Delay(1500);
         }
         Log.Write($"edgetest: screen {b}, work area {wa}, scale {k:0.00}");
@@ -577,7 +577,7 @@ public partial class MainWindow
         bool ticked = PlacementMenu.Items.OfType<System.Windows.Controls.MenuItem>().First(i => (string)i.Tag == "float").IsChecked;
         right.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
         IslandMenu.IsOpen = false; await Task.Delay(1600);
-        Check($"menu: Position shows its choices ({sub}), the current one ticked ({ticked}), Right puts it on the right ({_settings.Attach})", sub && ticked && _settings.Attach == "right" && Math.Abs(Isl().Right - wa.Right) < 2);
+        Check($"menu: Position shows its choices ({sub}), the current one ticked ({ticked}), Right puts it on the right ({_place.Attach})", sub && ticked && _place.Attach == "right" && Math.Abs(Isl().Right - wa.Right) < 2);
 
         // floating, pushed against the right edge, the left edge, low over the taskbar
         foreach (var (name, x, y) in new[] { ("right edge", b.Right / k - 4, b.Top / k), ("left edge", b.Left / k + 4, b.Top / k), ("bottom", (b.Left + b.Right) / 2.0 / k, wa.Bottom / k - 50) })
@@ -585,7 +585,7 @@ public partial class MainWindow
             await Put("", false, x, y);
             Check($"floating at the {name}, folded: whole on the screen", Inside(Isl(), wa));
             await Open(); Check($"floating at the {name}, open: whole on the screen", Inside(Isl(), wa));
-            await Fold(); Check($"floating at the {name}, folded again: back, its place unchanged", Inside(Isl(), wa) && _settings.CenterX == x && _settings.Top == y);
+            await Fold(); Check($"floating at the {name}, folded again: back, its place unchanged", Inside(Isl(), wa) && _place.CenterX == x && _place.Top == y);
         }
 
         // the notch at the top edge, far right
@@ -624,7 +624,7 @@ public partial class MainWindow
         _dragging = false; _pressed = false; _px.Stiffness = _py.Stiffness = 560; _px.Damping = _py.Damping = 38;
         DropAt(new Vector()); _testCursor = null; StartRendering();
         await Task.Delay(1800);
-        Check($"dragged from the right side to the left half: on the left side now ({_settings.Attach})", _settings.Attach == "left" && Math.Abs(Isl().Left - wa.Left) < 2);
+        Check($"dragged from the right side to the left half: on the left side now ({_place.Attach})", _place.Attach == "left" && Math.Abs(Isl().Left - wa.Left) < 2);
 
         // hidden and shown again on a side
         HideIsland(animate: true); await Task.Delay(1300);
@@ -679,7 +679,7 @@ public partial class MainWindow
     {
         Settings.ReadOnly = true;
         Island.IsHitTestVisible = false; _settings.ExpandOnHover = false; NoClickOutside = true;
-        _settings.YieldToCursor = false; _settings.PlacePerApp = false; _settings.FollowMonitor = false;
+        _settings.YieldToCursor = false; _place.PlacePerApp = false; _settings.FollowMonitor = false;
         System.IO.Directory.CreateDirectory(dir);
         var scr = Forms.Screen.FromHandle(_hwnd).Bounds;
         double k = Dpi;
@@ -705,8 +705,8 @@ public partial class MainWindow
         }
         async Task Put(string attach, bool docked, double x, double y)
         {
-            _settings.Attach = attach; _settings.Docked = docked;
-            if (attach == "") { _settings.CenterX = x; _settings.Top = y; } else _settings.AttachAt = [x, y];
+            _place.Attach = attach; _settings.Docked = docked;
+            if (attach == "") { _place.CenterX = x; _place.Top = y; } else _place.AttachAt = [x, y];
             ApplyDock(animate: false); ClampPosition(); Native.KeepTopmost(_hwnd); await Task.Delay(1800);
         }
         async Task Open() { _pinnedOpen = true; TabMusic.IsChecked = true; Expand(); await Task.Delay(1600); }

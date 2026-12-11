@@ -32,7 +32,7 @@ public partial class MainWindow
     private void BeginDemo()
     {
         Settings.ReadOnly = true;
-        _settings.Hidden = false;
+        _place.Hidden = false;
         _settings.DarkTheme = true;
         _settings.LiquidWaves = false;
         _fakeCursor = new Native.POINT { X = -20000, Y = -20000 }; // ignore the real mouse while shooting

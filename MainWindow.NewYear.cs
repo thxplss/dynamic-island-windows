@@ -373,7 +373,7 @@ public partial class MainWindow
     {
         Settings.ReadOnly = true;
         Island.IsHitTestVisible = false; _settings.ExpandOnHover = false; NoClickOutside = true;
-        _settings.YieldToCursor = false; _settings.PlacePerApp = false; _settings.FollowMonitor = false; _settings.LiteGraphics = false;
+        _settings.YieldToCursor = false; _place.PlacePerApp = false; _settings.FollowMonitor = false; _settings.LiteGraphics = false;
         System.IO.Directory.CreateDirectory(dir);
         var scr = System.Windows.Forms.Screen.FromHandle(_hwnd).Bounds;
         double k = Dpi;
@@ -417,8 +417,8 @@ public partial class MainWindow
         async Task Fold(int ms = 1700) { _pinnedOpen = false; SetMode(Mode.Compact); await Task.Delay(ms); }
         async Task Place(string attach, double x, double y)
         {
-            _settings.Attach = attach; _settings.Docked = false;
-            if (attach == "") { _settings.CenterX = x; _settings.Top = y; } else _settings.AttachAt = [x, y];
+            _place.Attach = attach; _settings.Docked = false;
+            if (attach == "") { _place.CenterX = x; _place.Top = y; } else _place.AttachAt = [x, y];
             ApplyDock(animate: false); ClampPosition(); Up(); await Task.Delay(1200);
         }
         double midX = (scr.Left + scr.Width / 2.0) / k, top = scr.Top / k + 60;
