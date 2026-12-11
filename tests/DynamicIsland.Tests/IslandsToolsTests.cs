@@ -105,3 +105,47 @@ public class AmbientTests
         Services.Ambient.MoveEnded();
     }
 }
+
+[Collection("NetStatus")]
+public class NetAlertTests
+{
+    private static List<NetAlert> Look(string label, bool ok)
+    {
+        var alerts = new List<NetAlert>();
+        NetStatus.Judge(label, ok, "", alerts);
+        return alerts;
+    }
+
+    [Fact]
+    public void AHostThatIsDownWhenTheIslandStartsIsNotNews()
+    {
+        NetStatus.Forget();
+        Assert.Empty(Look("kb", false));          // the first look: it only learns
+        NetStatus._seeding = false;
+        for (int i = 0; i < 6; i++) Assert.Empty(Look("kb", false));   // and stays quiet while it stays down
+        var back = Look("kb", true);
+        Assert.Equal([new NetAlert("kb", true)], back);   // coming back is told
+    }
+
+    [Fact]
+    public void LostIsToldAfterThreeFailedLooksOnce()
+    {
+        NetStatus.Forget();
+        NetStatus._seeding = false;
+        Assert.Empty(Look("a", false));
+        Assert.Empty(Look("a", false));
+        Assert.Equal([new NetAlert("a", false)], Look("a", false));
+        Assert.Empty(Look("a", false));           // not again while it stays down
+    }
+
+    [Fact]
+    public void ADeviceThatComesAndGoesIsNotToldAgainAndAgain()
+    {
+        NetStatus.Forget();
+        NetStatus._seeding = false;
+        for (int i = 0; i < 3; i++) Look("flaky", false);          // lost: told
+        Assert.Equal([new NetAlert("flaky", true)], Look("flaky", true));   // back: told
+        for (int i = 0; i < 3; i++) Assert.Empty(Look("flaky", false));    // down again within ten minutes: quiet
+        Assert.Empty(Look("flaky", true));                          // and nothing to take back
+    }
+}

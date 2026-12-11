@@ -40,9 +40,16 @@ public static class NetStatus
     private static Func<IReadOnlyList<string>> _hosts = () => [];
     private static readonly SemaphoreSlim Wake = new(0);
 
-    // per watched thing: consecutive failures and whether "lost" was already said
-    private static readonly Dictionary<string, (int Fails, bool Said)> State = [];
+    // per watched thing: consecutive failures, whether "lost" was already said, and when
+    private static readonly Dictionary<string, (int Fails, bool Said, DateTime SaidAt)> State = [];
     private static bool? _tsUp, _ztUp;
+    /// <summary>The first look only learns how things are: a host that is down when the island starts is not news.</summary>
+    internal static bool _seeding = true;
+    /// <summary>Failed looks in a row (10 s apart) before "lost", and the quiet time after one: a flapping device is told once.</summary>
+    private const int LostAfter = 3;
+    private static readonly TimeSpan LostCooldown = TimeSpan.FromMinutes(10);
+    // the peers seen while Tailscale answered: when it does not (a slow answer, stopped), they are not "down", just not known
+    private static readonly HashSet<string> KnownPeers = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Start(Func<IReadOnlyList<string>> hosts)
     {
@@ -50,6 +57,14 @@ public static class NetStatus
         if (_cts != null) { Poke(); return; }
         var cts = _cts = new CancellationTokenSource();
         _ = Task.Run(() => Loop(cts.Token));
+    }
+
+    /// <summary>Tests: forget everything learned.</summary>
+    internal static void Forget()
+    {
+        lock (State) State.Clear();
+        _seeding = true; _tsUp = _ztUp = null;
+        KnownPeers.Clear();
     }
 
     public static void Stop()
@@ -92,6 +107,8 @@ public static class NetStatus
         Transition(ref _tsUp, ts?.Up, "Tailscale", alerts);
         Transition(ref _ztUp, zt?.Up, "ZeroTier", alerts);
 
+        bool tsAnswered = ts is { Up: true } || peers.Count > 0;
+        foreach (var pe in peers) { KnownPeers.Add(pe.Name); if (pe.Ip.Length > 0) KnownPeers.Add(pe.Ip); }
         var hosts = new List<NetItem>();
         var pings = new List<(string Label, string Host)>();
         foreach (var raw in _hosts())
@@ -105,12 +122,15 @@ public static class NetStatus
             var peer = peers.FirstOrDefault(p => p.Name.Equals(host, StringComparison.OrdinalIgnoreCase) || p.Ip == host
                 || p.Dns.StartsWith(host + ".", StringComparison.OrdinalIgnoreCase));
             if (peer != null) { hosts.Add(Judge(label, peer.Online, "Tailscale", alerts, peer.Ip, peer.Os)); continue; }
+            // Tailscale said nothing this time, and this is one of its devices: not known now, not "down", and never pinged by name
+            if (!tsAnswered && KnownPeers.Contains(host)) { hosts.Add(new NetItem(label, null, "Tailscale ?", host)); continue; }
             pings.Add((label, host));
         }
         var results = await Task.WhenAll(pings.Select(async p => (p.Label, p.Host, Result: await PingAsync(p.Host, ct))));
         foreach (var (label, address, (ok, ms)) in results)
             hosts.Add(Judge(label, ok, ok ? $"{ms} ms" : "ping", alerts, address));
 
+        _seeding = false;
         return new NetSnapshot
         {
             Tailscale = ts, ZeroTier = zt, Hosts = hosts,
@@ -124,22 +144,32 @@ public static class NetStatus
         if (now != null) was = now;
     }
 
-    /// <summary>A watched host: "lost" after two failed looks in a row (one lost ping is nothing), "back" after one good one.</summary>
-    private static NetItem Judge(string label, bool ok, string detail, List<NetAlert> alerts, string address = "", string os = "")
+    /// <summary>
+    /// A watched host: "lost" after three failed looks in a row (one lost ping is nothing), at most once in ten minutes, and
+    /// never for what was already down when the island started; "back" after one good look, if "lost" was said.
+    /// </summary>
+    internal static NetItem Judge(string label, bool ok, string detail, List<NetAlert> alerts, string address = "", string os = "")
     {
         lock (State)
         {
-            var (fails, said) = State.GetValueOrDefault(label);
+            var (fails, said, saidAt) = State.GetValueOrDefault(label);
             if (ok)
             {
                 if (said) alerts.Add(new NetAlert(label, true));
-                State[label] = (0, false);
+                // a "lost" said a moment ago stays on the books: a device that comes and goes is not told again and again
+                State[label] = (0, false, saidAt);
             }
             else
             {
                 fails++;
-                if (fails >= 2 && !said) { alerts.Add(new NetAlert(label, false)); said = true; }
-                State[label] = (fails, said);
+                if (_seeding) { fails = LostAfter; said = true; saidAt = DateTime.Now; }   // down already: no news
+                else if (fails >= LostAfter && !said)
+                {
+                    said = true;
+                    if (DateTime.Now - saidAt > LostCooldown) { alerts.Add(new NetAlert(label, false)); saidAt = DateTime.Now; }
+                    else said = false;   // still in the quiet time: nothing said, so nothing to take back
+                }
+                State[label] = (fails, said, saidAt);
             }
         }
         return new NetItem(label, ok, detail, address, os);
