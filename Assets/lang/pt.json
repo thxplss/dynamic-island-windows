@@ -166,7 +166,7 @@
  "Нет связи с сервисом перевода": "Sem conexão com o serviço de tradução",
  "{0} мин": "{0} min",
  "1 ч": "1 h",
- "Пауза": "Pausar",
+ "Пауза": "Pausa",
  "Продолжить": "Continuar",
  "Старт": "Iniciar",
  "Скопируйте что-нибудь (Ctrl+C) — оно появится здесь": "Copie algo (Ctrl+C) e aparecerá aqui",
@@ -1270,5 +1270,12 @@
  "ЗАПУСК": "INICIALIZAÇÃO",
  "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMANDO, TRADUÇÃO, GRAVAÇÃO",
  "Остров раскроется: музыка, таймер, буфер, заметки, настройки.": "A ilha abre-se: música, meteorologia, temporizador, área de transferência, notas, definições.",
- "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Cartões de vidro na área de trabalho: música, meteorologia, relógio, calendário, temporizador, notas e a carga do processador, da placa gráfica, da memória, do disco e da rede. Adicione-os e mova-os no modo de edição."
+ "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Cartões de vidro na área de trabalho: música, meteorologia, relógio, calendário, temporizador, notas e a carga do processador, da placa gráfica, da memória, do disco e da rede. Adicione-os e mova-os no modo de edição.",
+ "Запись области": "Gravar área",
+ "Запись области началась": "Gravação da área iniciada",
+ "Дальше": "Continuar",
+ "Запись на паузе": "Gravação em pausa",
+ "Запись продолжается": "Gravação retomada",
+ "Область слишком маленькая": "A área é muito pequena",
+ "{0} · стоп: Ctrl+Alt+R, пауза: Ctrl+Alt+P": "{0} · parar: Ctrl+Alt+R, pausa: Ctrl+Alt+P"
 }

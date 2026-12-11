@@ -3134,7 +3134,7 @@ public partial class MainWindow : Window
         if (!UsbWatch.Register(_hwnd)) Log.Write("usb: the notifications could not be registered");
         Native.AddClipboardFormatListener(_hwnd);
         uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
-        foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R") })
+        foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R"), (8, 0x50u, "P"), (9, 0x41u, "A") })
             if (!Native.RegisterHotKey(_hwnd, id, mods, vk))
                 Log.Write($"Ctrl+Alt+{name} is taken by another program");
         RegisterCommandHotkey();
@@ -3230,6 +3230,8 @@ public partial class MainWindow : Window
                 case 2: ToggleTheme(); break;
                 case 3: _ = RunAction("region"); break;
                 case 4: _ = RunAction("record"); break;
+                case 8: TogglePauseRecording(); break;
+                case 9: _ = RunAction("recarea"); break;
                 case 5 or 6: ToggleCommandBar(); break;
                 case 7: ToggleOpenFromKeyboard(); break;
             }
@@ -3254,7 +3256,7 @@ public partial class MainWindow : Window
                 if (_recording.IsRecording) _recording.Stop();
             return;
         }
-        for (int id = 1; id <= 7; id++) Native.UnregisterHotKey(_hwnd, id);
+        for (int id = 1; id <= 9; id++) Native.UnregisterHotKey(_hwnd, id);
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
         ShutdownChat();
@@ -4201,9 +4203,10 @@ public partial class MainWindow : Window
         ExpandedTime.Text = now;
         if (_recording.IsRecording)
         {
-            var t = DateTime.Now - _recording.StartedAt;
-            CompactTime.Text = $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
-            CompactTime.Foreground = (Brush)FindResource("Danger");
+            var t = _recording.Elapsed;
+            CompactTime.Text = (_recording.IsPaused ? "\u23F8 " : "") + $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
+            CompactTime.Foreground = (Brush)FindResource(_recording.IsPaused ? "Fg3" : "Danger");
+            RecDot.Opacity = _recording.IsPaused ? 0.35 : 1;
         }
         else
         {

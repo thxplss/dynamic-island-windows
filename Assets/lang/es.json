@@ -1270,5 +1270,12 @@
  "ЗАПУСК": "INICIO",
  "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMANDO, TRADUCCIÓN, GRABACIÓN",
  "Остров раскроется: музыка, таймер, буфер, заметки, настройки.": "La isla se abre: música, tiempo, temporizador, portapapeles, notas, ajustes.",
- "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Tarjetas de cristal en el escritorio: música, tiempo, reloj, calendario, temporizador, notas y la carga del procesador, la tarjeta gráfica, la memoria, el disco y la red. Añádelas y muévelas en el modo de edición."
+ "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Tarjetas de cristal en el escritorio: música, tiempo, reloj, calendario, temporizador, notas y la carga del procesador, la tarjeta gráfica, la memoria, el disco y la red. Añádelas y muévelas en el modo de edición.",
+ "Запись области": "Grabar área",
+ "Запись области началась": "Grabación de área iniciada",
+ "Дальше": "Seguir",
+ "Запись на паузе": "Grabación en pausa",
+ "Запись продолжается": "Grabación reanudada",
+ "Область слишком маленькая": "El área es demasiado pequeña",
+ "{0} · стоп: Ctrl+Alt+R, пауза: Ctrl+Alt+P": "{0} · detener: Ctrl+Alt+R, pausa: Ctrl+Alt+P"
 }

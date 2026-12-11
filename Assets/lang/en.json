@@ -1271,7 +1271,6 @@
  "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMMAND, TRANSLATION, RECORDING",
  "Остров на каждом мониторе": "An island on each monitor",
  "На втором мониторе появляется свой остров: его можно двигать и прятать отдельно. Оформление и настройки общие. Горячие клавиши, значок в трее и связь с Claude Code остаются у первого острова. Переход за курсором при этом выключен.": "The second monitor gets an island of its own: it can be moved and swiped away separately. Look and settings are common. Shortcuts, the tray icon and the link with Claude Code stay with the first island. Following the mouse is off meanwhile.",
- "Сеть": "Network",
  "СЕТЬ: УЗЛЫ ДЛЯ ПРОВЕРКИ": "NETWORK: HOSTS TO WATCH",
  "По одному в строке: «имя=адрес» или просто адрес. Устройство из Tailscale (по имени или адресу) проверяется по его статусу в Tailscale, остальное — пингом. Tailscale и ZeroTier показываются сами.": "One per line: \"name=address\" or just an address. A device from Tailscale (by name or address) is judged by its Tailscale status, anything else by ping. Tailscale and ZeroTier show up on their own.",
  "Сообщать, когда связь пропала или вернулась": "Say when a connection is lost or back",
@@ -1318,5 +1317,12 @@
  "Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.": "Glass cards on the desktop: music, weather, clock, calendar, timer, notes, and the load of the processor, graphics card, memory, disk and network. Add them and move them around in edit mode.",
  "USB-УСТРОЙСТВА": "USB DEVICES",
  "Работа Claude Code — отдельным островком справа": "Claude Code's work as a little island on the right",
- "нажмите, чтобы открыть окно сессии": "click to open the session window"
+ "нажмите, чтобы открыть окно сессии": "click to open the session window",
+ "Запись области": "Record area",
+ "Запись области началась": "Area recording started",
+ "Дальше": "Resume",
+ "Запись на паузе": "Recording paused",
+ "Запись продолжается": "Recording resumed",
+ "Область слишком маленькая": "The area is too small",
+ "{0} · стоп: Ctrl+Alt+R, пауза: Ctrl+Alt+P": "{0} · stop: Ctrl+Alt+R, pause: Ctrl+Alt+P"
 }
