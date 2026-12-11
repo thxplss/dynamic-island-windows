@@ -285,23 +285,14 @@ public partial class MainWindow
         await Task.Delay(3000);
         _settings.HideInApps = ["Zoom", "Minecraft"];   // made-up programs in the lists, not the user's
         _settings.LiteGraphics = false;
-        _settings.NewYearMode = "on"; _settings.Garland = "lights"; _settings.NewYearSnow = true; _settings.NewYearSnowfall = false; _settings.NewYearFrost = true;
-        ApplyNewYear();
-
-        // the garland: on while folded, gone at once as the island opens, back once folded again
-        await Task.Delay(1500);
-        Check($"folded: the garland shows (visible {Garland.Visibility}, opacity {Garland.Opacity:0.00})", Garland.Visibility == Visibility.Visible && Garland.Opacity > 0.9);
         _pinnedOpen = true; TabSettings.IsChecked = true; Expand();
-        await Task.Delay(250);
-        Check($"opening: the garland is going (opacity {Garland.Opacity:0.00}, still moving {Morphing})", Garland.Opacity < 0.5);
-        await Task.Delay(1200);
-        Check($"open: the garland is not drawn (visible {Garland.Visibility})", Garland.Visibility == Visibility.Collapsed);
+        await Task.Delay(1500);
 
         // every page, drawn whole
         string[] want =
         [
-            "ThemeGallery,LookHost,NewYearHost,LiteSwitch", "CharacterGallery", "IslandTopHost,HomeActionsChip,IslandHost",
-            "HoverSwitch,HoverDelayHost,PlacePerAppSwitch,HideAppChips,GameStatsSwitch", "NotifySwitch,CapsSwitch,DiscordShowSwitch,SoundHost",
+            "ThemeGallery,LookHost,LiteSwitch", "CharacterGallery", "IslandTopHost,HomeActionsChip,IslandHost",
+            "HoverSwitch,HoverDelayHost,PlacePerAppSwitch,HideAppChips", "NotifySwitch,CapsSwitch,DiscordShowSwitch,SoundHost",
             "CommandBox,ShotModeBox,CaptureSwitch,OpenHotkeyBox", "ClaudeHooksButton", "LanguageBox,UpdatesTile,AutostartSwitch,UninstallButton", "CheckHost",
         ];
         Check($"{SettingsNav.Children.Count} pages ({string.Join(", ", SettingsNav.Children.OfType<RadioButton>().Select(r => r.Content))})", SettingsNav.Children.Count == want.Length);
@@ -328,19 +319,7 @@ public partial class MainWindow
         }
 
         _pinnedOpen = false; SetMode(Mode.Compact);
-        await Task.Delay(2000);
-        Check($"folded again: the garland is back (visible {Garland.Visibility}, opacity {Garland.Opacity:0.00})", Garland.Visibility == Visibility.Visible && Garland.Opacity > 0.9);
-
-        // frost by itself: no snow falls
-        _settings.NewYearSnow = false; _settings.NewYearSnowfall = false; _settings.NewYearFrost = true; _settings.NewYearFrostAlways = true;
-        ApplyNewYear();
-        await Task.Delay(3000);
-        Check($"frost alone: no flakes ({SnowLayer.TestState.Flakes}), frost growing ({SnowLayer.TestState.Frost:0.000})", !SnowLayer.Snow && SnowLayer.TestState.Flakes == 0 && SnowLayer.TestState.Frost > 0.01);
-        // snow settling with the snowfall on but unable to reach the island: the island's own flakes
-        _settings.NewYearSnow = true; _settings.NewYearSnowfall = true; ApplyNewYear();
-        await Task.Delay(1500);
-        Check($"snow on the island, snowfall reaches it: {SnowfallReaches}, the island's own flakes: {SnowLayer.Snow}", SnowLayer.Snow == !SnowfallReaches);
-        CloseSnowfall();
+        await Task.Delay(1000);
 
         Log.Write($"settingstest: {(fails == 0 ? "all ok" : fails + " FAILED")}");
         Application.Current.Shutdown();

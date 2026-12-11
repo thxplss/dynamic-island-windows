@@ -30,8 +30,6 @@ public sealed partial class CharacterView : FrameworkElement
         ("mushroom", L.T("Р“СЂРёР±РѕС‡РµРє")), ("cactus", L.T("РљР°РєС‚СѓСЃ")), ("alien", L.T("РџСЂРёС€РµР»РµС†")), ("bat", L.T("Р›РµС‚СѓС‡Р°СЏ РјС‹С€СЊ")),
         ("moon", L.T("Р›СѓРЅР°")), ("sun", L.T("РЎРѕР»РЅС‹С€РєРѕ")), ("flame", L.T("РћРіРѕРЅС‘Рє")), ("drop", L.T("РљР°РїРµР»СЊРєР°")),
         ("heart", L.T("РЎРµСЂРґРµС‡РєРѕ")), ("pumpkin", L.T("РўС‹РєРІР°")),
-        // the New Year
-        ("santa", L.T("Р”РµРґ РњРѕСЂРѕР·")), ("reindeer", L.T("РћР»РµРЅСЊ")), ("elf", L.T("Р­Р»СЊС„")),
         // nobody at all: the pill is just the clock (and the gap closes)
         ("none", L.T("Р‘РµР· РїРµСЂСЃРѕРЅР°Р¶Р°")),
     ];
@@ -213,7 +211,6 @@ public sealed partial class CharacterView : FrameworkElement
         }
 
         DrawBody(dc, w, cx, cy, y, mood);
-        if (Hat && !OwnHat(Kind) && !_measuring) DrawHat(dc, w, h, cx, cy, y);
         if (boil) dc.Pop();
         if (_emoNow != Emotion.None)
         {
@@ -298,7 +295,7 @@ public sealed partial class CharacterView : FrameworkElement
             return;
         }
 
-        double open = _measuring ? 1 : 1 - _blink;   // measured with the eyes open
+        double open = 1 - _blink;
         double lookY = mood == CharacterMood.Think ? -0.9 : _lookY, lookX = mood == CharacterMood.Think ? 0.5 : _lookX;
         // a blink squishes the eye flat and a touch wider - softer than a hard cut
         dc.DrawEllipse(white, null, new Point(x, y + (1 - open) * ry * 0.35), rx * (1 + (1 - open) * 0.12), Math.Max(0.6, ry * open));

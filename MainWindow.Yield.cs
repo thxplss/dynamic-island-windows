@@ -125,7 +125,6 @@ public partial class MainWindow
     private void OnDragStarted()
     {
         _placeOwner = _place.PlacePerApp && _place.Attach == "" ? _frontApp : null;
-        SnowLayer.Shake();   // shaken: the snow on it slides off
     }
 
     private (double Cx, double Top) PlaceOf(string? slot) =>

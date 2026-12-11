@@ -360,9 +360,6 @@ public partial class MainWindow
             SettingsSwitch(L.T("Тень под островом"), () => _settings.ShowShadow, v => _settings.ShowShadow = v),
             SettingsSwitch(L.T("Кнопка меню ☰ в заголовке острова"), () => _settings.MenuButton, v => _settings.MenuButton = v),
             SettingsChoice(L.T("Шрифт"), "IslandFont", fonts, () => _settings.Font, v => { _settings.Font = v; ApplyLook(); })));
-        BuildNewYearTile();
-        // made again each time the page is opened: the frost's line follows the weather, the switches what was set elsewhere
-        NewYearHost.IsVisibleChanged += (_, _) => { if (NewYearHost.IsVisible) BuildNewYearTile(); };
 
         // Island: the pill and its clock
         var size = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Изменить размер прямо на острове"), Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0) };
@@ -428,7 +425,6 @@ public partial class MainWindow
     {
         IslandShadowPath.Visibility = _settings.ShowShadow ? Visibility.Visible : Visibility.Hidden;
         MenuButton.Visibility = _settings.MenuButton ? Visibility.Visible : Visibility.Collapsed;
-        ApplyNewYear();
         _expandDelay.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverDelay, 0, 800) + 1);
         var font = new FontFamily((_settings.Font.Length > 0 ? _settings.Font + ", " : "") + "Segoe UI Variable Text, Segoe UI");
         if (!Equals(FontFamily.Source, font.Source))

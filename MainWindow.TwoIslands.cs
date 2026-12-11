@@ -41,7 +41,7 @@ public partial class MainWindow
         if (node == null) return "";
         foreach (var k in new[] { "Second", "CenterX", "Top", "Hidden", "Attach", "AttachAt", "AppPlaces", "TabHabits", "LikedTracks", "LikedFrom",
                                   "StickyNote", "Shelf", "Reminders", "Alarms", "WidgetTodos", "WaterDay", "WaterCount", "PomodoroDone", "PomodoroCountedOn",
-                                  "ClaudeLastEvent", "CodexLastEvent", "RestoreToasts", "WidgetLayouts", "SeenVersion", "NewYearOffered", "TreeOpened" })
+                                  "ClaudeLastEvent", "CodexLastEvent", "RestoreToasts", "WidgetLayouts", "SeenVersion" })
             node.Remove(k);
         return node.ToJsonString();
     }

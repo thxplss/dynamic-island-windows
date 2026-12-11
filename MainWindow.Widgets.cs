@@ -1116,7 +1116,6 @@ public partial class MainWindow
         "folder" => FolderWidget(body, _buildShape),
         "photos" => PhotosWidget(body, wash, big: false),
         "moon" => MoonWidget(body),
-        "tree" => TreeWidget(body),
         "month" => MonthWidget(body),
         "top" => TopWidget(body, _buildSize == WidgetSize.Large ? 8 : 4),
         "breathe" => BreatheWidget(body, wash),

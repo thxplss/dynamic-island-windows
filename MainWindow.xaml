@@ -1185,7 +1185,6 @@
                                 ValueChanged="LiquidSlider_ValueChanged"/>
                   </StackPanel>
                 </Border>
-                <StackPanel x:Name="NewYearHost"/>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ГРАФИКА" Margin="0,0,0,10"/>
@@ -1484,9 +1483,7 @@
         <Canvas x:Name="RippleLayer" IsHitTestVisible="False"/>
       </Grid>
         <!-- the New Year garland around the folded pill (Settings > Layout): reaches outside the island, moves with it -->
-        <v:GarlandView x:Name="Garland" Margin="-30,-14,-30,-72" IsHitTestVisible="False" Visibility="Collapsed"/>
         <!-- the New Year's snow settling on the pill, and frost in its corners -->
-        <v:SnowView x:Name="SnowLayer" Margin="-70,-24,-70,-120" IsHitTestVisible="False" Visibility="Collapsed"/>
       </Grid>
     </Border>
   </Grid>

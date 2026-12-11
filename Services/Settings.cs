@@ -120,29 +120,6 @@ public sealed class Settings
     public bool ShowShadow { get; set; } = true;
     /// <summary>A ☰ button in the open island's header for the island's menu (besides the right click).</summary>
     public bool MenuButton { get; set; }
-    /// <summary>The New Year garland round the folded pill: "", "lights", "tinsel", "bulbs" or "stars".</summary>
-    public string? Garland { get; set; }
-    /// <summary>The New Year mood: "auto" (1 December to 14 January), "on" or "off".</summary>
-    public string? NewYearMode { get; set; }
-    public bool NewYearSnow { get; set; } = true;
-    /// <summary>Snow falls over the whole screen (and lands on the island), not just a few flakes round it.</summary>
-    public bool NewYearSnowfall { get; set; } = true;
-    public bool NewYearFrost { get; set; } = true;
-    /// <summary>Frost whatever the weather (else only while it is freezing outside).</summary>
-    public bool NewYearFrostAlways { get; set; }
-    /// <summary>A lighter snowfall: half the flakes, fewer frames (for a slower PC).</summary>
-    public bool NewYearSnowfallLight { get; set; }
-    public bool NewYearHats { get; set; } = true;
-    public bool NewYearFireworks { get; set; } = true;
-    public bool NewYearBells { get; set; }
-    /// <summary>Switched on before December: the year it was (it then lasts to 14 January), and the year it was offered.</summary>
-    public int NewYearEarlyYear { get; set; }
-    public int NewYearOffered { get; set; }
-    /// <summary>The year whose midnight fireworks have gone off already.</summary>
-    public int FireworksYear { get; set; }
-    /// <summary>The tree widget: the December the gifts belong to, and the days opened.</summary>
-    public int TreeSeason { get; set; }
-    public List<int> TreeOpened { get; set; } = [];
     /// <summary>Font family for the whole island ("" = the system one).</summary>
     public string Font { get; set; } = "";
     /// <summary>The clock: 12-hour, with seconds.</summary>

@@ -215,7 +215,6 @@ public partial class MainWindow
         _bodyX.Snap(0); _bodyY.Snap(0); _leadX.Snap(0); _leadY.Snap(0);
         if (Island.ActualWidth > 0) Island_SizeChanged(this, null!);
         UpdateGlassFill();
-        if (IsLoaded) ApplyGarland();   // none on a side
         if (_mode == Mode.Compact && IsLoaded) MorphTo(TargetSize(Mode.Compact));
         else UpdateShape(false);
     }
@@ -542,12 +541,6 @@ public partial class MainWindow
         Settings.ReadOnly = true;
         bool newYear = extra.StartsWith("newyear");
         string dir = newYear && extra.Length > 8 ? extra[8..] : "";
-        if (newYear)
-        {
-            _settings.NewYearMode = "on"; _settings.NewYearSnow = true; _settings.NewYearSnowfall = false; _settings.Garland = "lights";
-            _settings.Glass = false; ApplyGlass();
-            ApplyNewYear();
-        }
         Island.IsHitTestVisible = false; _settings.ExpandOnHover = false; NoClickOutside = true;
         _settings.YieldToCursor = false; _place.PlacePerApp = false; _settings.FollowMonitor = false;
         await Task.Delay(4000);
@@ -642,17 +635,6 @@ public partial class MainWindow
                             : Math.Abs(r.Top + r.Height / 2 - mid) < 2 && r.Height < bar.Height * k;
         Check($"in the taskbar ({te}, {bar}), folded: in the bar, centred on it, left part ({Isl().Left < b.Left + b.Width / 2})", InBar(Isl()) && Inside(Isl(), b));
         Check($"in the taskbar: whole pill, no clip ({Root.Clip == null})", Root.Clip == null);
-        if (newYear)
-        {
-            SnowLayer.TestFill(4); await Task.Delay(1500);
-            var win = new Rect(Left * k, Top * k, Width * k, Height * k);
-            var garland = new Rect(Garland.PointToScreen(new Point(0, 0)), Garland.PointToScreen(new Point(Garland.ActualWidth, Garland.ActualHeight)));
-            Check($"in the taskbar, New Year: the garland is on ({Garland.Kind}, shown {Garland.Opacity:0.00}), its upper lights inside the window (garland top {garland.Top:0}, window top {win.Top:0}), no strands hanging off a bottom bar ({Garland.NoStrands})",
-                  Garland.Kind.Length > 0 && Garland.Visibility == Visibility.Visible && Garland.Opacity > 0.9 && garland.Top >= win.Top - 1 && Garland.NoStrands == (te == Edge.Bottom));
-            Check($"in the taskbar, New Year: room above the pill for the drift ({Island.Margin.Top:0} DIP), snow lying on it ({SnowLayer.TestState.Drift:0.0})",
-                  Island.Margin.Top >= 19 && Isl().Top - win.Top >= 19 * k && SnowLayer.TestState.Drift > 2);
-            if (dir.Length > 0) Picture(dir, "taskbar-newyear.png");
-        }
         await Open(); var o = Isl();
         Check("in the taskbar, open: risen clear of the bar (Start stays free), whole on the screen", (te != Edge.Bottom || Math.Abs(o.Bottom - (bar.Top * k - EdgeGap * k)) < 2) && (te != Edge.Top || Math.Abs(o.Top - (bar.Bottom * k + EdgeGap * k)) < 2) && Inside(o, b));
         await Fold();

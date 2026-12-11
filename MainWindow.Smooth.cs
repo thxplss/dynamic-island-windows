@@ -65,13 +65,6 @@ public partial class MainWindow
         var theme = variant switch { "liquid" => "liquid", "plain" => "midnight", _ => "clear" };
         ApplyThemePreset(BuiltInThemes.First(t => t.Id == theme));
         _settings.Glass = variant != "plain"; _settings.CaptureHidden = false; ApplyCaptureExclusion(); ApplyGlass();
-        if (variant is "user" or "nosnow" or "widgets" or "music" or "calm")
-            foreach (var id in variant == "music" ? ["music"] : variant == "calm" ? ["weather", "month"] : new[] { "music", "weather", "month" }) AddWidget(id, pop: false);
-        if (variant is "user" or "nosnow" or "newyear" or "garland" or "islandsnow")
-        {
-            _settings.NewYearMode = "on"; _settings.NewYearSnow = variant != "garland"; _settings.NewYearFrost = false; _settings.NewYearSnowfall = variant == "user";
-            _settings.Garland = variant == "islandsnow" ? "" : "lights"; ApplyNewYear();
-        }
         await Task.Delay(6000);
 
         var busy = new Dictionary<DispatcherPriority, double>();
@@ -119,17 +112,11 @@ public partial class MainWindow
             {
                 ("everything", () => { }, () => { }),
                 ("everything, no waits", () => TestNoGates = true, () => TestNoGates = false),
-                ("nothing", () => { _settings.NewYearSnowfall = false; ApplySnow(); foreach (var w in _widgets.Values) w.Hide(); Garland.Visibility = Visibility.Collapsed; SnowLayer.Visibility = Visibility.Collapsed; },
-                            () => { _settings.NewYearSnowfall = true; ApplySnow(); foreach (var w in _widgets.Values) w.Show(); Garland.Visibility = Visibility.Visible; SnowLayer.Visibility = Visibility.Visible; }),
+                ("nothing", () => { foreach (var w in _widgets.Values) w.Hide(); }, () => { foreach (var w in _widgets.Values) w.Show(); }),
             } : new (string Name, Action Off, Action On)[]
             {
                 ("everything", () => { }, () => { }),
-                ("no snowfall", () => { _settings.NewYearSnowfall = false; ApplySnow(); }, () => { _settings.NewYearSnowfall = true; ApplySnow(); }),
                 ("no widgets", () => { foreach (var w in _widgets.Values) w.Hide(); }, () => { foreach (var w in _widgets.Values) w.Show(); }),
-                ("no garland", () => Garland.Visibility = Visibility.Collapsed, () => Garland.Visibility = Visibility.Visible),
-                ("no island snow", () => SnowLayer.Visibility = Visibility.Collapsed, () => SnowLayer.Visibility = Visibility.Visible),
-                ("nothing", () => { _settings.NewYearSnowfall = false; ApplySnow(); foreach (var w in _widgets.Values) w.Hide(); Garland.Visibility = Visibility.Collapsed; SnowLayer.Visibility = Visibility.Collapsed; },
-                            () => { _settings.NewYearSnowfall = true; ApplySnow(); foreach (var w in _widgets.Values) w.Show(); Garland.Visibility = Visibility.Visible; SnowLayer.Visibility = Visibility.Visible; }),
             };
             for (int round = 0; round < (flags.Contains("gates") ? 3 : 2); round++)
                 foreach (var (name, off, on) in parts)
@@ -153,7 +140,6 @@ public partial class MainWindow
                     });
                     on();
                 }
-            CloseSnowfall();
             Application.Current.Shutdown();
             return;
         }
@@ -180,7 +166,6 @@ public partial class MainWindow
                 Unsquish(1.6); _press.Target = 100; StartRendering(); await Task.Delay(500);
             }
         });
-        CloseSnowfall();
         Application.Current.Shutdown();
     }
 #endif

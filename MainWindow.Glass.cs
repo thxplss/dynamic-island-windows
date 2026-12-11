@@ -189,7 +189,6 @@ public partial class MainWindow
     {
         bool hide = HideFromCapture;
         if (_sideToast != null) _sideToast.HideFromCapture = hide;
-        if (_snowfall != null) _snowfall.HideFromCapture = hide;   // the notice beside the open island goes along
         if (_hwnd == IntPtr.Zero || _excluded == hide) return;
         _excluded = hide;
         if (!Native.SetWindowDisplayAffinity(_hwnd, _excluded == true ? Native.WDA_EXCLUDEFROMCAPTURE : 0))

@@ -248,7 +248,6 @@ public partial class MainWindow
 
     private async Task SlowTick()
     {
-        NewYearMinute();
         if (_slowCount % 15 == 7) WatchMemory();
         CheckAlarms();
         UpdateWidgetPause();

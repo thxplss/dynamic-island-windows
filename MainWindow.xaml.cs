@@ -24,7 +24,7 @@ public partial class MainWindow : Window
     /// garland (its upper lights) and the snow settling on its top, in the taskbar and on the other edges too (with
     /// none there, the window's edge cut them off); floating without them, a little for the glow.
     /// </summary>
-    private double IslandTopMargin => TopNotch ? 0 : GarlandKind.Length > 0 || SnowOn ? 20 : _edge == Edge.Free ? 8 : 0;
+    private double IslandTopMargin => TopNotch ? 0 : _edge == Edge.Free ? 8 : 0;
     private const double CompactHeight = 36;
 
     private readonly Settings _settings = Settings.Current;
@@ -2859,11 +2859,6 @@ public partial class MainWindow : Window
                 if (action == "ocrtest") { await RunOcrTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "widgetshapes") { await RunWidgetShapesTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "musicwidgettest") { await RunMusicWidgetTestAsync(); return; }
-                if (action == "memprobe") { await RunMemProbeAsync(); return; }
-                if (action == "snowbench") { await RunSnowBenchAsync(); return; }
-                if (action == "snowfalltest") { await RunSnowfallTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
-                if (action == "newyearshot") { await RunNewYearShotsAsync(args[r + 2], args.ElementAtOrDefault(r + 3) ?? "all"); return; }
-                if (action == "hatsheet") { CaptureService.SavePng(Views.CharacterView.TestSheet(), args[r + 2]); Application.Current.Shutdown(); return; }
                 if (action == "edgetest") { await RunEdgeTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
                 if (action == "glassbench")   // test (2.1): what the glass costs and how often its picture changes: glassbench liquid|plain [mag]
                 {
@@ -3738,7 +3733,6 @@ public partial class MainWindow : Window
     {
         var old = _mode;
         _mode = mode;
-        if (Garland.Kind.Length > 0 && mode != old) GarlandTick();   // the garland goes at once as the island opens (it stretched over it)
         if (mode == Mode.Expanded && old != Mode.Expanded) HomeMissed.Refresh(fold: true);
         if (Vertical && (mode == Mode.Compact) != (old == Mode.Compact)) UpdateGlassFill();   // on a side the folded pill shades across, the open island down
 
@@ -3785,7 +3779,6 @@ public partial class MainWindow : Window
         ClearUnread();
         SetMode(Mode.Expanded);
         OnPageShown();
-        NewYearOpened();
     }
 
     private void TryCollapse()
