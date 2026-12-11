@@ -68,6 +68,7 @@ public partial class MainWindow : Window
     {
         IsSecond = second;
         _place = new WindowPlace(_settings, second);
+        if (second && Application.Current.MainWindow is MainWindow first) _timer = first._timer;
         InitializeComponent();
         HomeMissed.Resized += RefitIsland;
         _shrinkTimer.Tick += (_, _) => ShrinkNow();

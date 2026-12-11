@@ -407,7 +407,7 @@ public partial class MainWindow
     /// <summary>Once a second (the island's slow tick): an alarm that is due rings.</summary>
     private void CheckAlarms()
     {
-        if (Settings.ReadOnly || _settings.Alarms.Count == 0) return;
+        if (IsSecond || Settings.ReadOnly || _settings.Alarms.Count == 0) return;   // an alarm rings once, on the first island
         var now = DateTime.Now;
         foreach (var a in _settings.Alarms)
         {

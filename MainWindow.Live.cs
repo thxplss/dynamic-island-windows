@@ -12,7 +12,8 @@ namespace DynamicIsland;
 /// </summary>
 public partial class MainWindow
 {
-    private readonly TimerService _timer = new();
+    /// <summary>One timer for both islands: the second island uses the first one's, so it runs, pauses and rings on both.</summary>
+    private TimerService _timer = new();
     private readonly DownloadWatcher _downloads = new();
     private readonly CalendarService _calendar = new();
     private readonly SystemStats _stats = new();
@@ -24,7 +25,7 @@ public partial class MainWindow
     private readonly HashSet<string> _eventNotified = [];
     private int _unread;
     private int _slowCount;
-    private bool _focusByPomodoro;
+    private static bool _focusByPomodoro;   // the focus mode started by the pomodoro is one per PC too
     private bool _downloadsBusy, _callProbeBusy, _progressBusy;
     private int _callMisses;
     private readonly AudioService _audioProbe = new();   // used on background threads only
@@ -36,22 +37,31 @@ public partial class MainWindow
         TimerService.Work = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroWorkMin, 5, 90));
         TimerService.ShortBreak = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroBreakMin, 5, 30));
         TimerService.LongBreak = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroLongMin, 10, 45));
-        _timer.WorkDone += () =>
+        // both islands hear the timer; the sound, the count of the day and the focus mode are the first island's alone
+        Action workDone = () =>
         {
+            if (IsSecond) return;
             (_settings.PomodoroCountedOn, _settings.PomodoroDone) = PomodoroCount.Add(_settings.PomodoroCountedOn, _settings.PomodoroDone, DateTime.Now);
             if (!Settings.ReadOnly) _settings.Save();
         };
-        _timer.Finished += (title, text) =>
+        Action<string, string> finished = (title, text) =>
         {
-            PlayChime();
-            if (_timer.Kind == TimerKind.Pomodoro && _settings.PomodoroFocus)
+            if (!IsSecond)
             {
-                if (_timer.PomodoroWork) { FocusMode.Start(TimerService.Work); _focusByPomodoro = true; }
-                else if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
+                PlayChime();
+                if (_timer.Kind == TimerKind.Pomodoro && _settings.PomodoroFocus)
+                {
+                    if (_timer.PomodoroWork) { FocusMode.Start(TimerService.Work); _focusByPomodoro = true; }
+                    else if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
+                }
             }
             ShowToast("", title, text, () => OpenTab(TabTimer), (Brush)FindResource("Accent"), ms: 6000, keep: true);
             RenderTimer();
         };
+        var timer = _timer;
+        timer.WorkDone += workDone;
+        timer.Finished += finished;
+        Closed += (_, _) => { timer.WorkDone -= workDone; timer.Finished -= finished; };
         _downloads.Completed += path => Dispatcher.BeginInvoke(() => ShowToast("", L.T("Загрузка завершена"), Path.GetFileName(path),
             () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }),
             (Brush)FindResource("AccentBlue"), ms: 5000, keep: true));
@@ -409,6 +419,7 @@ public partial class MainWindow
     /// </summary>
     private void CheckReminders(DateTime now)
     {
+        if (IsSecond) return;   // a reminder rings once, on the first island
         if (!_settings.RemindersRingOnce)
         {
             // the first start of this version: those whose time has passed were rung by the one before
