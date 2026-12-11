@@ -6,7 +6,10 @@ using System.Text.Json;
 namespace DynamicIsland.Services;
 
 /// <summary>One line of the network tile: what it is called, whether it is up (null: not known), and a short detail.</summary>
-public sealed record NetItem(string Label, bool? Up, string Detail);
+public sealed record NetItem(string Label, bool? Up, string Detail, string Address = "", string Os = "");
+
+/// <summary>A device of the Tailscale network.</summary>
+public sealed record NetPeerInfo(string Name, string Dns, string Ip, string Os, bool Online);
 
 /// <summary>Something that went down or came back.</summary>
 public sealed record NetAlert(string Name, bool Up);
@@ -16,8 +19,8 @@ public sealed class NetSnapshot
     public NetItem? Tailscale { get; init; }
     public NetItem? ZeroTier { get; init; }
     public List<NetItem> Hosts { get; init; } = [];
-    /// <summary>The Tailscale peers: name, online. For the tooltip.</summary>
-    public List<(string Name, bool Online)> Peers { get; init; } = [];
+    /// <summary>The Tailscale peers (for the tooltip and the menu).</summary>
+    public List<NetPeerInfo> Peers { get; init; } = [];
     public DateTime At { get; init; } = DateTime.Now;
     public bool Any => Tailscale != null || ZeroTier != null || Hosts.Count > 0;
 }
@@ -80,7 +83,6 @@ public static class NetStatus
         }
     }
 
-    private sealed record Peer(string Name, string Dns, string Ip, bool Online);
 
     private static async Task<NetSnapshot> TakeAsync(List<NetAlert> alerts, CancellationToken ct)
     {
@@ -102,17 +104,17 @@ public static class NetStatus
             if (host.Length == 0) continue;
             var peer = peers.FirstOrDefault(p => p.Name.Equals(host, StringComparison.OrdinalIgnoreCase) || p.Ip == host
                 || p.Dns.StartsWith(host + ".", StringComparison.OrdinalIgnoreCase));
-            if (peer != null) { hosts.Add(Judge(label, peer.Online, "Tailscale", alerts)); continue; }
+            if (peer != null) { hosts.Add(Judge(label, peer.Online, "Tailscale", alerts, peer.Ip, peer.Os)); continue; }
             pings.Add((label, host));
         }
-        var results = await Task.WhenAll(pings.Select(async p => (p.Label, Result: await PingAsync(p.Host, ct))));
-        foreach (var (label, (ok, ms)) in results)
-            hosts.Add(Judge(label, ok, ok ? $"{ms} ms" : "ping", alerts));
+        var results = await Task.WhenAll(pings.Select(async p => (p.Label, p.Host, Result: await PingAsync(p.Host, ct))));
+        foreach (var (label, address, (ok, ms)) in results)
+            hosts.Add(Judge(label, ok, ok ? $"{ms} ms" : "ping", alerts, address));
 
         return new NetSnapshot
         {
             Tailscale = ts, ZeroTier = zt, Hosts = hosts,
-            Peers = peers.Select(p => (p.Name, p.Online)).ToList(),
+            Peers = peers,
         };
     }
 
@@ -123,7 +125,7 @@ public static class NetStatus
     }
 
     /// <summary>A watched host: "lost" after two failed looks in a row (one lost ping is nothing), "back" after one good one.</summary>
-    private static NetItem Judge(string label, bool ok, string detail, List<NetAlert> alerts)
+    private static NetItem Judge(string label, bool ok, string detail, List<NetAlert> alerts, string address = "", string os = "")
     {
         lock (State)
         {
@@ -140,7 +142,7 @@ public static class NetStatus
                 State[label] = (fails, said);
             }
         }
-        return new NetItem(label, ok, detail);
+        return new NetItem(label, ok, detail, address, os);
     }
 
     private static async Task<(bool Ok, long Ms)> PingAsync(string host, CancellationToken ct)
@@ -167,7 +169,7 @@ public static class NetStatus
         return null;
     }
 
-    private static (NetItem? Item, List<Peer> Peers) ReadTailscale()
+    private static (NetItem? Item, List<NetPeerInfo> Peers) ReadTailscale()
     {
         var exe = TailscaleExe();
         if (exe == null) return (null, []);
@@ -185,7 +187,7 @@ public static class NetStatus
             using var doc = JsonDocument.Parse(outTask.GetAwaiter().GetResult());
             var root = doc.RootElement;
             string state = root.TryGetProperty("BackendState", out var bs) ? bs.GetString() ?? "" : "";
-            var peers = new List<Peer>();
+            var peers = new List<NetPeerInfo>();
             if (root.TryGetProperty("Peer", out var map) && map.ValueKind == JsonValueKind.Object)
                 foreach (var pr in map.EnumerateObject())
                 {
@@ -194,7 +196,8 @@ public static class NetStatus
                     string dns = v.TryGetProperty("DNSName", out var dn) ? dn.GetString() ?? "" : "";
                     string ip = v.TryGetProperty("TailscaleIPs", out var ips) && ips.ValueKind == JsonValueKind.Array && ips.GetArrayLength() > 0 ? ips[0].GetString() ?? "" : "";
                     bool online = v.TryGetProperty("Online", out var on) && on.ValueKind == JsonValueKind.True;
-                    peers.Add(new Peer(name, dns, ip, online));
+                    string os = v.TryGetProperty("OS", out var osv) ? osv.GetString() ?? "" : "";
+                    peers.Add(new NetPeerInfo(name, dns, ip, os, online));
                 }
             bool up = state == "Running";
             int on2 = peers.Count(x => x.Online);

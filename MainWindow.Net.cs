@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -72,7 +73,7 @@ public partial class MainWindow
             HomeNetChips.Children.Add(NetChip(snap.Tailscale, tip));
         }
         if (snap.ZeroTier != null) HomeNetChips.Children.Add(NetChip(snap.ZeroTier, null));
-        foreach (var h in snap.Hosts) HomeNetChips.Children.Add(NetChip(h, null));
+        foreach (var h in snap.Hosts) HomeNetChips.Children.Add(NetChip(h, h.Address.Length > 0 ? h.Address : null));
         HomeNet.Visibility = Visibility.Visible;
         if (_mode == Mode.Expanded) RefitIsland();
     }
@@ -95,6 +96,53 @@ public partial class MainWindow
         row.Children.Add(text);
         var chip = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 2, 6, 2), Child = row, ToolTip = tip };
         chip.SetResourceReference(Border.BackgroundProperty, "ChipBg");
+        if (item.Label == "Tailscale" && NetStatus.Latest?.Peers.Count > 0 || item.Address.Length > 0)
+        {
+            chip.Cursor = System.Windows.Input.Cursors.Hand;
+            chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; ShowNetMenu(chip, item); };
+        }
         return chip;
+    }
+
+    private static NetSnapshot? NetLatest => NetStatus.Latest;
+
+    // ------------------------------------------------------------------ what a click on a chip offers
+
+    /// <summary>Only what is a host name or an address goes into a command: letters, digits and . : - _.</summary>
+    internal static bool SafeHost(string s) => s.Length is > 0 and <= 253 && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or ':' or '-' or '_');
+
+    private void ShowNetMenu(FrameworkElement chip, NetItem item)
+    {
+        var menu = new ContextMenu { PlacementTarget = chip, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        if (item.Label == "Tailscale" && NetLatest is { } snap)
+        {
+            foreach (var p in snap.Peers.OrderByDescending(p => p.Online).ThenBy(p => p.Name))
+            {
+                var sub = new MenuItem { Header = (p.Online ? "● " : "○ ") + p.Name + (p.Os.Length > 0 ? "  ·  " + p.Os : "") };
+                AddNetActions(sub.Items, p.Ip.Length > 0 ? p.Ip : p.Name, p.Os);
+                menu.Items.Add(sub);
+            }
+        }
+        else AddNetActions(menu.Items, item.Address, item.Os);
+        if (menu.Items.Count == 0) return;
+        menu.IsOpen = true;
+    }
+
+    private void AddNetActions(ItemCollection items, string host, string os)
+    {
+        if (!SafeHost(host)) return;
+        bool windows = os.Equals("windows", StringComparison.OrdinalIgnoreCase);
+        bool unix = os is "linux" or "macOS" or "freebsd" or "openbsd" or "android" or "iOS";
+        void Add(string header, Action run)
+        {
+            var mi = new MenuItem { Header = header };
+            mi.Click += (_, _) => { try { run(); } catch (Exception ex) { Log.Write("net menu: " + ex.GetType().Name + ": " + ex.Message); } };
+            items.Add(mi);
+        }
+        if (!windows) Add(L.T("Открыть SSH"), () => Process.Start(new ProcessStartInfo("cmd.exe", $"/k ssh {host}") { UseShellExecute = true }));
+        if (windows || !unix) Add(L.T("Удалённый рабочий стол (RDP)"), () => Process.Start(new ProcessStartInfo("mstsc.exe", $"/v:{host}") { UseShellExecute = true }));
+        Add(L.T("Открыть в браузере"), () => SafeShell.OpenUrl("http://" + host));
+        Add(L.T("Пинговать"), () => Process.Start(new ProcessStartInfo("cmd.exe", $"/k ping -t {host}") { UseShellExecute = true }));
+        Add(L.T("Копировать адрес"), () => { Clipboard.SetText(host); ShowToast("", L.T("Скопировано"), host); });
     }
 }

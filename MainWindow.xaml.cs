@@ -3352,7 +3352,8 @@ public partial class MainWindow : Window
         // the frosted glass photographs the screen behind the island: without this the island would
         // photograph itself (the glass turned opaque a second after opening). Also keeps it out of screenshots.
         ApplyCaptureExclusion();
-        if (IsSecond) return;   // shortcuts and the clipboard are the first island's
+        if (IsSecond) return;   // shortcuts, the clipboard and the USB notices are the first island's
+        if (!UsbWatch.Register(_hwnd)) Log.Write("usb: the notifications could not be registered");
         Native.AddClipboardFormatListener(_hwnd);
         uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
         foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R") })
@@ -3432,6 +3433,7 @@ public partial class MainWindow : Window
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WidgetPause.WM_POWERBROADCAST && wParam.ToInt32() == WidgetPause.PBT_POWERSETTINGCHANGE) { OnPowerSetting(lParam); return IntPtr.Zero; }
+        if (msg == UsbWatch.WM_DEVICECHANGE) { UsbWatch.OnMessage(wParam, lParam); return IntPtr.Zero; }
         if (msg == Native.WM_CLIPBOARDUPDATE)
         {
             Dispatcher.BeginInvoke(OnClipboardChanged, DispatcherPriority.Background);

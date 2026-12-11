@@ -13,7 +13,7 @@ namespace DynamicIsland.Services;
 public static class ClaudeHooks
 {
     // PostToolUse only for the task list tools, in the background (async): Claude never waits for the island
-    private static readonly string[] Events = ["PermissionRequest", "Notification", "Stop", "PostToolUse"];
+    private static readonly string[] Events = ["PermissionRequest", "Notification", "Stop", "PostToolUse", "UserPromptSubmit", "SessionEnd"];
     private const string PlanTools = "TaskCreate|TaskUpdate|TodoWrite";
     private const string Marker = "claude-hook.ps1";
 
@@ -63,7 +63,7 @@ public static class ClaudeHooks
             }
             // hooks that run the script (up to 2.0.0) or another copy of Atoll: point them at this one; hooks set up
             // before 2.0 have no PostToolUse, so the island can't show Claude's plan: add it
-            if (claude && (InstalledCommand("Stop") != HookCommand("Stop") || !HasPlanHook())) { Install(); Log.Write("claude hooks: now " + HookCommand("<event>")); }
+            if (claude && (InstalledCommand("Stop") != HookCommand("Stop") || !HasPlanHook() || !HasSessionHooks())) { Install(); Log.Write("claude hooks: now " + HookCommand("<event>")); }
             if (codex && CodexHooks.InstalledCommand() != HookCommand("Stop", codex: true)) { CodexHooks.Install(); Log.Write("codex hooks: now " + HookCommand("<event>", codex: true)); }
         }
         catch (Exception e) { Log.Write("claude hooks: refresh failed: " + e.Message); }
@@ -95,6 +95,7 @@ public static class ClaudeHooks
             };
             var entry = new JsonObject();
             if (evt == "PostToolUse") { entry["matcher"] = PlanTools; hook["async"] = true; }
+            else if (evt is "UserPromptSubmit" or "SessionEnd") hook["async"] = true;   // for the list of sessions only: Claude never waits for it
             entry["hooks"] = new JsonArray { hook };
             list.Add(entry);
         }
@@ -173,6 +174,13 @@ public static class ClaudeHooks
         return (p.ExitCode, (await stderr).Trim(), bash != null ? "Git Bash" : "cmd");
     }
 
+    /// <summary>The hooks for the list of sessions (2.5): a prompt sent, a session ended.</summary>
+    private static bool HasSessionHooks()
+    {
+        try { return Load()["hooks"] is JsonObject h && IsOurs(h["UserPromptSubmit"]?.ToJsonString()) && IsOurs(h["SessionEnd"]?.ToJsonString()); }
+        catch (Exception e) { Log.Write("claude hooks: read: " + e.Message); return false; }
+    }
+
     private static bool HasPlanHook()
     {
         try { return Load()["hooks"] is JsonObject h && IsOurs(h["PostToolUse"]?.ToJsonString()); }
@@ -197,8 +205,16 @@ public static class ClaudeHooks
     private static void RemoveOurs(JsonArray list)
     {
         for (int i = list.Count - 1; i >= 0; i--)
-            if (IsOurs(list[i]?.ToJsonString()))
+        {
+            // only our hook goes: another hook the user put into the same group stays (a group of ours alone goes whole)
+            if (list[i]?["hooks"] is JsonArray inner && inner.Any(h => !IsOurs(h?.ToJsonString())))
+            {
+                for (int j = inner.Count - 1; j >= 0; j--)
+                    if (IsOurs(inner[j]?.ToJsonString())) inner.RemoveAt(j);
+            }
+            else if (IsOurs(list[i]?.ToJsonString()))
                 list.RemoveAt(i);
+        }
     }
 
     private static JsonObject Load()

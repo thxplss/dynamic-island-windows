@@ -1,0 +1,87 @@
+using DynamicIsland.Services;
+using Xunit;
+
+namespace DynamicIsland.Tests;
+
+public class IslandsToolsTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 11, 12, 0, 0);
+
+    [Fact]
+    public void SessionWorksThenWaitsThenFinishes()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "UserPromptSubmit", at: T0);
+        Assert.Equal(SessionState.Working, ClaudeSessions.Snapshot(T0).Single().State);
+
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "PermissionRequest", at: T0.AddSeconds(30));
+        var waiting = ClaudeSessions.Snapshot(T0.AddSeconds(31)).Single();
+        Assert.Equal(SessionState.Waiting, waiting.State);
+        Assert.Equal(T0.AddSeconds(30), waiting.Since);
+
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "PermissionAnswered", at: T0.AddSeconds(40));
+        Assert.Equal(SessionState.Working, ClaudeSessions.Snapshot(T0.AddSeconds(41)).Single().State);
+
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "Stop", at: T0.AddMinutes(2));
+        Assert.Equal(SessionState.Done, ClaudeSessions.Snapshot(T0.AddMinutes(2)).Single().State);
+    }
+
+    [Fact]
+    public void WaitingSessionsComeFirstAndOldFinishedOnesGo()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("a", "alpha", "Claude Code", "Stop", at: T0);
+        ClaudeSessions.Apply("b", "beta", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("c", "gamma", "Claude Code", "Notification", "idle_prompt", at: T0);
+        Assert.Equal(["gamma", "beta", "alpha"], ClaudeSessions.Snapshot(T0.AddMinutes(1)).Select(s => s.Project));
+        // a finished session leaves after half an hour, one that works stays
+        Assert.Equal(["gamma", "beta"], ClaudeSessions.Snapshot(T0.AddMinutes(31)).Select(s => s.Project));
+        ClaudeSessions.Apply("b", "beta", "Claude Code", "Gone", at: T0.AddMinutes(32));
+        Assert.Equal(["gamma"], ClaudeSessions.Snapshot(T0.AddMinutes(32)).Select(s => s.Project));
+    }
+
+    [Fact]
+    public void AnOtherNotificationDoesNotChangeTheState()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Notification", "auth_success", at: T0.AddSeconds(5));
+        Assert.Equal(SessionState.Working, ClaudeSessions.Snapshot(T0.AddSeconds(6)).Single().State);
+    }
+
+    [Theory]
+    [InlineData(@"\\?\USB#VID_0483&PID_5740#8D9C4E5D5231#{a5dcbf10-6530-11d2-901f-00c04fb951ed}", "0483", "5740", "8D9C4E5D5231")]
+    [InlineData(@"\\?\USB#VID_303a&PID_1001&MI_02#7&2a9b1f#{a5dcbf10-6530-11d2-901f-00c04fb951ed}", "303A", "1001", "7&2a9b1f")]
+    public void UsbPathGivesTheDevice(string path, string vid, string pid, string instance)
+    {
+        Assert.True(UsbWatch.ParsePath(path, out var v, out var p, out var i));
+        Assert.Equal((vid, pid, instance), (v, p, i));
+    }
+
+    [Fact]
+    public void ARandomPathIsNotADevice() => Assert.False(UsbWatch.ParsePath(@"\\?\HID#nothing", out _, out _, out _));
+
+    [Theory]
+    [InlineData("100.70.1.2", true)]
+    [InlineData("ardal-kb", true)]
+    [InlineData("host.example.com", true)]
+    [InlineData("fd7a:115c::1", true)]
+    [InlineData("a & calc", false)]
+    [InlineData("x;y", false)]
+    [InlineData("", false)]
+    public void OnlyHostNamesGoIntoCommands(string host, bool safe) => Assert.Equal(safe, MainWindow.SafeHost(host));
+
+    [Fact]
+    public void SecondIslandHasItsOwnPlace()
+    {
+        var s = new Settings { CenterX = 10, Top = 1 };
+        var first = new WindowPlace(s, false);
+        var second = new WindowPlace(s, true);
+        second.CenterX = 2000;
+        second.Hidden = true;
+        Assert.Equal(10, first.CenterX);
+        Assert.False(first.Hidden);
+        Assert.Equal(2000, s.Second.CenterX);
+        Assert.False(second.PlacePerApp);
+    }
+}

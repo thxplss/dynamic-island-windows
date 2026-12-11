@@ -1276,5 +1276,17 @@
  "По одному в строке: «имя=адрес» или просто адрес. Устройство из Tailscale (по имени или адресу) проверяется по его статусу в Tailscale, остальное — пингом. Tailscale и ZeroTier показываются сами.": "One per line: \"name=address\" or just an address. A device from Tailscale (by name or address) is judged by its Tailscale status, anything else by ping. Tailscale and ZeroTier show up on their own.",
  "Сообщать, когда связь пропала или вернулась": "Say when a connection is lost or back",
  "Связь вернулась": "Connection is back",
- "Связь пропала": "Connection lost"
+ "Связь пропала": "Connection lost",
+ "Сессии Claude": "Claude sessions",
+ "Сообщать о подключении и отключении USB-устройств": "Say when a USB device is plugged in or taken out",
+ "работает": "working",
+ "ждёт вас": "waiting for you",
+ "только что": "just now",
+ "Открыть SSH": "Open SSH",
+ "Удалённый рабочий стол (RDP)": "Remote Desktop (RDP)",
+ "Пинговать": "Ping",
+ "Копировать адрес": "Copy the address",
+ "Подключено": "Connected",
+ "Отключено": "Disconnected",
+ "нажмите, чтобы открыть {0}": "click to open {0}"
 }

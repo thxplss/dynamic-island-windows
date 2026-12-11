@@ -53,6 +53,10 @@ public sealed class Settings
     /// <summary>Hosts to watch, one per line: "name=host" or "host" (a Tailscale peer by name or address, or anything to ping).</summary>
     public List<string> NetHosts { get; set; } = [];
     public bool NetAlerts { get; set; } = true;
+    /// <summary>The list of Claude Code / Codex sessions on Home (working, waiting for you, done).</summary>
+    public bool HomeClaude { get; set; } = true;
+    /// <summary>A notice when a USB device is plugged in or taken out, with the program that goes with it.</summary>
+    public bool UsbAlerts { get; set; } = true;
 
     /// <summary>One island on each monitor (the second one is a real window of its own, see <see cref="WindowPlace"/>).</summary>
     public bool DualMonitor { get; set; }

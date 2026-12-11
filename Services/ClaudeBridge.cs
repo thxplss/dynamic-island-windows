@@ -137,6 +137,12 @@ public sealed class ClaudeBridge
             // "Check" in Settings ran the installed hook: it got here, nothing to show
             if (json["atoll_check"] is JsonValue check && check.TryGetValue<string>(out var nonce)) { CheckArrived?.Invoke(nonce); goto answer; }
             EventArrived?.Invoke(agent);
+            var sessionId = json["session_id"]?.GetValue<string>() ?? "";
+            var hookEvent = json["hook_event_name"]?.GetValue<string>() ?? (ctx.Request.Url?.AbsolutePath == "/permission" ? "PermissionRequest" : "");
+            if (hookEvent is "UserPromptSubmit" or "PermissionRequest" or "PostToolUse" or "Stop" or "Notification")
+                ClaudeSessions.Apply(sessionId, project, agent, hookEvent, json["notification_type"]?.GetValue<string>() ?? "");
+            else if (hookEvent == "SessionEnd")
+                ClaudeSessions.Apply(sessionId, project, agent, "Gone");
 
             switch (ctx.Request.Url?.AbsolutePath)
             {
@@ -161,6 +167,7 @@ public sealed class ClaudeBridge
                     var winner = await Task.WhenAny(req.Decision.Task, Task.Delay(TimeSpan.FromSeconds(110)));
                     var behavior = winner == req.Decision.Task ? req.Decision.Task.Result : null;
                     req.Decision.TrySetResult(null);
+                    ClaudeSessions.Apply(sessionId, project, agent, "PermissionAnswered");
 
                     if (behavior is "allow" or "deny")
                     {
@@ -187,6 +194,10 @@ public sealed class ClaudeBridge
                         ClaudePlan.Snapshot? plan;
                         lock (_plan) plan = _plan.Apply(json, project);
                         if (plan != null) PlanChanged?.Invoke(plan);
+                    }
+                    else if (evt is "UserPromptSubmit" or "SessionEnd")
+                    {
+                        // only the list of sessions needs these (above): nothing to show, nothing to say to the agent
                     }
                     else if (evt == "Stop")
                     {
