@@ -1157,6 +1157,24 @@
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="SPOTIFY: ГРОМКОСТЬ САМОГО SPOTIFY" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Ползунок громкости на вкладке «Музыка» двигает ползунок внутри Spotify (нужен Premium). Один раз: на developer.spotify.com/dashboard создайте приложение, в Redirect URIs добавьте адрес ниже, скопируйте Client ID сюда и нажмите «Подключить». Вход делаете вы сами в браузере."/>
+                    <DockPanel Margin="0,0,0,6">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Padding="12,5" Margin="8,0,0,0" Content="Копировать адрес" Click="SpotifyCopyRedirect_Click"/>
+                      <TextBlock Text="http://127.0.0.1:47814/callback" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBox x:Name="SpotifyClientIdBox" Style="{StaticResource SoftBox}" Height="30" LostFocus="SpotifyClientIdBox_LostFocus" ToolTip="Client ID вашего приложения Spotify"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                      <Button x:Name="SpotifyConnectButton" Style="{StaticResource AccentPill}" Padding="14,7" Margin="0,0,8,0" Content="Подключить" Click="SpotifyConnect_Click"/>
+                      <Button x:Name="SpotifyDisconnectButton" Style="{StaticResource GhostPill}" Padding="14,7" Margin="0,0,8,0" Content="Отключить" Click="SpotifyDisconnect_Click" Visibility="Collapsed"/>
+                      <Button Style="{StaticResource GhostPill}" Padding="14,7" Content="Открыть dashboard" Click="SpotifyDashboard_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="SpotifyStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="DISCORD" Margin="0,0,0,10"/>
                     <CheckBox x:Name="DiscordShowSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Показывать звонок Discord на острове"/>
                     <CheckBox x:Name="DiscordSideSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Звонок Discord — отдельным островком справа"/>

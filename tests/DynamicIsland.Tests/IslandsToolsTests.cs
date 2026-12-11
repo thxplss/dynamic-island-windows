@@ -215,3 +215,30 @@ public class SessionRunTests
         Assert.Equal(TimeSpan.FromMinutes(1), ClaudeSessions.Snapshot(T0.AddMinutes(21)).Single().Ran);
     }
 }
+
+public class SpotifySignInTests
+{
+    [Fact]
+    public void TheChallengeIsTheOneOfTheRfcExample()
+    {
+        // RFC 7636, appendix B
+        Assert.Equal("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", SpotifyApi.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"));
+    }
+
+    [Fact]
+    public void AVerifierIsLongEnoughAndUsesOnlyTheAllowedCharacters()
+    {
+        var v = SpotifyApi.NewVerifier();
+        Assert.InRange(v.Length, 43, 128);
+        Assert.Matches("^[A-Za-z0-9_-]+$", v);
+        Assert.NotEqual(v, SpotifyApi.NewVerifier());
+    }
+
+    [Fact]
+    public void TheReturnOfTheBrowserGivesCodeAndState()
+    {
+        var (code, state, error) = SpotifyApi.ParseCallback("GET /callback?code=abc123&state=xyz HTTP/1.1");
+        Assert.Equal(("abc123", "xyz", null), (code, state, error));
+        Assert.Equal("access_denied", SpotifyApi.ParseCallback("GET /callback?error=access_denied&state=xyz HTTP/1.1").Error);
+    }
+}

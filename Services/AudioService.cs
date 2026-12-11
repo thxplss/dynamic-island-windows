@@ -131,6 +131,8 @@ public sealed class AudioService
     {
         // the player's own slider (YouTube in a browser, Spotify) when its extension is connected
         if (Settings.Current.PlayerVolumeLink && MediaLink.For(appId) is { Volume: { } own }) return ((float)own, true);
+        // Spotify's own slider through its Web API, when the island is signed in there
+        if (IsSpotify(appId) && SpotifyApi.Connected && SpotifyApi.Volume is { } spot) return ((float)spot, true);
         try
         {
             var s = FindSession(appId);
@@ -317,10 +319,13 @@ public sealed class AudioService
         set { try { if (Device != null) Device.AudioEndpointVolume.Mute = value; } catch (Exception ex) { Log.Write("audio: master mute: " + ex.GetType().Name + ": " + ex.Message); } }
     }
 
+    private static bool IsSpotify(string appId) => appId.Contains("spotify", StringComparison.OrdinalIgnoreCase);
+
     public void SetVolume(string appId, float value)
     {
         value = Math.Clamp(value, 0f, 1f);
         if (Settings.Current.PlayerVolumeLink && MediaLink.SetVolume(appId, value)) return;
+        if (IsSpotify(appId) && SpotifyApi.Connected) { SpotifyApi.SetVolume(value); return; }
         try
         {
             var s = FindSession(appId);
