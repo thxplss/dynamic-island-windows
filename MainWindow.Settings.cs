@@ -228,6 +228,9 @@ public partial class MainWindow
         HomeActionsChip.IsChecked = _settings.HomeActions;
         HomeMusicChip.IsChecked = _settings.HomeMusic;
         HomeWeatherChip.IsChecked = _settings.HomeWeather;
+        HomeNetChip.IsChecked = _settings.HomeNet;
+        NetHostsBox.Text = string.Join(Environment.NewLine, _settings.NetHosts);
+        NetAlertsSwitch.IsChecked = _settings.NetAlerts;
         HomeAppsChip.IsChecked = _settings.HomeApps;
         HoverSwitch.IsChecked = _settings.ExpandOnHover;
         WhileAwaySwitch.IsChecked = _settings.WhileAwaySummary;
@@ -305,8 +308,10 @@ public partial class MainWindow
         _settings.HomeMusic = HomeMusicChip.IsChecked == true;
         _settings.HomeWeather = HomeWeatherChip.IsChecked == true;
         _settings.HomeApps = HomeAppsChip.IsChecked == true;
+        _settings.HomeNet = HomeNetChip.IsChecked == true;
         _settings.Save();
         BuildHome();
+        ApplyNetSetting();
     }
 
     private void Behavior_Click(object sender, RoutedEventArgs e)

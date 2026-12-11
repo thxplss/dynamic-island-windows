@@ -1,0 +1,226 @@
+using System.IO;
+using System.Diagnostics;
+using System.Net.NetworkInformation;
+using System.Text.Json;
+
+namespace DynamicIsland.Services;
+
+/// <summary>One line of the network tile: what it is called, whether it is up (null: not known), and a short detail.</summary>
+public sealed record NetItem(string Label, bool? Up, string Detail);
+
+/// <summary>Something that went down or came back.</summary>
+public sealed record NetAlert(string Name, bool Up);
+
+public sealed class NetSnapshot
+{
+    public NetItem? Tailscale { get; init; }
+    public NetItem? ZeroTier { get; init; }
+    public List<NetItem> Hosts { get; init; } = [];
+    /// <summary>The Tailscale peers: name, online. For the tooltip.</summary>
+    public List<(string Name, bool Online)> Peers { get; init; } = [];
+    public DateTime At { get; init; } = DateTime.Now;
+    public bool Any => Tailscale != null || ZeroTier != null || Hosts.Count > 0;
+}
+
+/// <summary>
+/// The state of the networks the island's owner works over: Tailscale (its own command line), ZeroTier (its adapter) and
+/// a list of hosts to watch — a Tailscale peer by name or address (its own "online"), anything else by ping.
+/// One poll every 10 seconds off the UI thread; changes come with short lines the island can say out loud.
+/// </summary>
+public static class NetStatus
+{
+    public static NetSnapshot? Latest { get; private set; }
+    /// <summary>Raised on a background thread: the new state and what went down or came back (empty on the first poll).</summary>
+    public static event Action<NetSnapshot, List<NetAlert>>? Changed;
+
+    private static CancellationTokenSource? _cts;
+    private static Func<IReadOnlyList<string>> _hosts = () => [];
+    private static readonly SemaphoreSlim Wake = new(0);
+
+    // per watched thing: consecutive failures and whether "lost" was already said
+    private static readonly Dictionary<string, (int Fails, bool Said)> State = [];
+    private static bool? _tsUp, _ztUp;
+
+    public static void Start(Func<IReadOnlyList<string>> hosts)
+    {
+        _hosts = hosts;
+        if (_cts != null) { Poke(); return; }
+        var cts = _cts = new CancellationTokenSource();
+        _ = Task.Run(() => Loop(cts.Token));
+    }
+
+    public static void Stop()
+    {
+        _cts?.Cancel();
+        _cts = null;
+        Latest = null;
+    }
+
+    /// <summary>Look now (the list of hosts was changed).</summary>
+    public static void Poke() => Wake.Release();
+
+    private static async Task Loop(CancellationToken ct)
+    {
+        bool first = true;
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var alerts = new List<NetAlert>();
+                var snap = await TakeAsync(alerts, ct);
+                if (ct.IsCancellationRequested) return;
+                Latest = snap;
+                Changed?.Invoke(snap, first ? [] : alerts);
+                first = false;
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) { Log.Write("net status: " + ex.GetType().Name + ": " + ex.Message); }
+            try { await Wake.WaitAsync(TimeSpan.FromSeconds(10), ct); }
+            catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private sealed record Peer(string Name, string Dns, string Ip, bool Online);
+
+    private static async Task<NetSnapshot> TakeAsync(List<NetAlert> alerts, CancellationToken ct)
+    {
+        var (ts, peers) = await Task.Run(ReadTailscale, ct);
+        var zt = ReadZeroTier();
+
+        Transition(ref _tsUp, ts?.Up, "Tailscale", alerts);
+        Transition(ref _ztUp, zt?.Up, "ZeroTier", alerts);
+
+        var hosts = new List<NetItem>();
+        var pings = new List<(string Label, string Host)>();
+        foreach (var raw in _hosts())
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('#')) continue;
+            string label = line, host = line;
+            int eq = line.IndexOf('=');
+            if (eq > 0) { label = line[..eq].Trim(); host = line[(eq + 1)..].Trim(); }
+            if (host.Length == 0) continue;
+            var peer = peers.FirstOrDefault(p => p.Name.Equals(host, StringComparison.OrdinalIgnoreCase) || p.Ip == host
+                || p.Dns.StartsWith(host + ".", StringComparison.OrdinalIgnoreCase));
+            if (peer != null) { hosts.Add(Judge(label, peer.Online, "Tailscale", alerts)); continue; }
+            pings.Add((label, host));
+        }
+        var results = await Task.WhenAll(pings.Select(async p => (p.Label, Result: await PingAsync(p.Host, ct))));
+        foreach (var (label, (ok, ms)) in results)
+            hosts.Add(Judge(label, ok, ok ? $"{ms} ms" : "ping", alerts));
+
+        return new NetSnapshot
+        {
+            Tailscale = ts, ZeroTier = zt, Hosts = hosts,
+            Peers = peers.Select(p => (p.Name, p.Online)).ToList(),
+        };
+    }
+
+    private static void Transition(ref bool? was, bool? now, string name, List<NetAlert> alerts)
+    {
+        if (was != null && now != null && was != now) alerts.Add(new NetAlert(name, now == true));
+        if (now != null) was = now;
+    }
+
+    /// <summary>A watched host: "lost" after two failed looks in a row (one lost ping is nothing), "back" after one good one.</summary>
+    private static NetItem Judge(string label, bool ok, string detail, List<NetAlert> alerts)
+    {
+        lock (State)
+        {
+            var (fails, said) = State.GetValueOrDefault(label);
+            if (ok)
+            {
+                if (said) alerts.Add(new NetAlert(label, true));
+                State[label] = (0, false);
+            }
+            else
+            {
+                fails++;
+                if (fails >= 2 && !said) { alerts.Add(new NetAlert(label, false)); said = true; }
+                State[label] = (fails, said);
+            }
+        }
+        return new NetItem(label, ok, detail);
+    }
+
+    private static async Task<(bool Ok, long Ms)> PingAsync(string host, CancellationToken ct)
+    {
+        try
+        {
+            using var ping = new Ping();
+            var r = await ping.SendPingAsync(host, 1500).WaitAsync(ct);
+            return (r.Status == IPStatus.Success, r.RoundtripTime);
+        }
+        catch (OperationCanceledException) { throw; }
+        catch { return (false, 0); }
+    }
+
+    // ------------------------------------------------------------------ Tailscale
+
+    private static string? TailscaleExe()
+    {
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
+        {
+            var p = Path.Combine(root, "Tailscale", "tailscale.exe");
+            if (File.Exists(p)) return p;
+        }
+        return null;
+    }
+
+    private static (NetItem? Item, List<Peer> Peers) ReadTailscale()
+    {
+        var exe = TailscaleExe();
+        if (exe == null) return (null, []);
+        try
+        {
+            var psi = new ProcessStartInfo(exe, "status --json")
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+            };
+            using var p = Process.Start(psi);
+            if (p == null) return (null, []);
+            var outTask = p.StandardOutput.ReadToEndAsync();
+            if (!p.WaitForExit(4000)) { try { p.Kill(); } catch { } return (new NetItem("Tailscale", false, "no answer"), []); }
+            using var doc = JsonDocument.Parse(outTask.GetAwaiter().GetResult());
+            var root = doc.RootElement;
+            string state = root.TryGetProperty("BackendState", out var bs) ? bs.GetString() ?? "" : "";
+            var peers = new List<Peer>();
+            if (root.TryGetProperty("Peer", out var map) && map.ValueKind == JsonValueKind.Object)
+                foreach (var pr in map.EnumerateObject())
+                {
+                    var v = pr.Value;
+                    string name = v.TryGetProperty("HostName", out var hn) ? hn.GetString() ?? "" : "";
+                    string dns = v.TryGetProperty("DNSName", out var dn) ? dn.GetString() ?? "" : "";
+                    string ip = v.TryGetProperty("TailscaleIPs", out var ips) && ips.ValueKind == JsonValueKind.Array && ips.GetArrayLength() > 0 ? ips[0].GetString() ?? "" : "";
+                    bool online = v.TryGetProperty("Online", out var on) && on.ValueKind == JsonValueKind.True;
+                    peers.Add(new Peer(name, dns, ip, online));
+                }
+            bool up = state == "Running";
+            int on2 = peers.Count(x => x.Online);
+            string detail = up ? (peers.Count > 0 ? $"{on2}/{peers.Count}" : "") : state switch { "NeedsLogin" => "login", "Stopped" => "off", "" => "?", _ => state.ToLowerInvariant() };
+            return (new NetItem("Tailscale", up, detail), peers);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("net status: tailscale: " + ex.GetType().Name);
+            return (new NetItem("Tailscale", false, "?"), []);
+        }
+    }
+
+    // ------------------------------------------------------------------ ZeroTier
+
+    private static NetItem? ReadZeroTier()
+    {
+        try
+        {
+            var zts = NetworkInterface.GetAllNetworkInterfaces().Where(n => n.Description.Contains("ZeroTier", StringComparison.OrdinalIgnoreCase)).ToList();
+            if (zts.Count == 0) return null;
+            int up = zts.Count(n => n.OperationalStatus == OperationalStatus.Up
+                && n.GetIPProperties().UnicastAddresses.Any(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                                                                 && !a.Address.ToString().StartsWith("169.254.")));
+            return new NetItem("ZeroTier", up > 0, up > 0 ? (up == zts.Count ? "" : $"{up}/{zts.Count}") : "off");
+        }
+        catch { return null; }
+    }
+}

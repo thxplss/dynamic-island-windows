@@ -46,9 +46,9 @@ public partial class MainWindow
         return node.ToJsonString();
     }
 
-    private void InitFirstIsland() => WatchSharedSettings();
+    private void InitFirstIsland() { WatchSharedSettings(); InitNet(); }
 
-    private void InitSecondIsland() => WatchSharedSettings();
+    private void InitSecondIsland() { WatchSharedSettings(); InitNet(); }
 
     private void WatchSharedSettings()
     {

@@ -1270,5 +1270,11 @@
  "ЗАПУСК": "STARTUP",
  "КОМАНДА, ПЕРЕВОД, ЗАПИСЬ": "COMMAND, TRANSLATION, RECORDING",
  "Остров на каждом мониторе": "An island on each monitor",
- "На втором мониторе появляется свой остров: его можно двигать и прятать отдельно. Оформление и настройки общие. Горячие клавиши, значок в трее и связь с Claude Code остаются у первого острова. Переход за курсором при этом выключен.": "The second monitor gets an island of its own: it can be moved and swiped away separately. Look and settings are common. Shortcuts, the tray icon and the link with Claude Code stay with the first island. Following the mouse is off meanwhile."
+ "На втором мониторе появляется свой остров: его можно двигать и прятать отдельно. Оформление и настройки общие. Горячие клавиши, значок в трее и связь с Claude Code остаются у первого острова. Переход за курсором при этом выключен.": "The second monitor gets an island of its own: it can be moved and swiped away separately. Look and settings are common. Shortcuts, the tray icon and the link with Claude Code stay with the first island. Following the mouse is off meanwhile.",
+ "Сеть": "Network",
+ "СЕТЬ: УЗЛЫ ДЛЯ ПРОВЕРКИ": "NETWORK: HOSTS TO WATCH",
+ "По одному в строке: «имя=адрес» или просто адрес. Устройство из Tailscale (по имени или адресу) проверяется по его статусу в Tailscale, остальное — пингом. Tailscale и ZeroTier показываются сами.": "One per line: \"name=address\" or just an address. A device from Tailscale (by name or address) is judged by its Tailscale status, anything else by ping. Tailscale and ZeroTier show up on their own.",
+ "Сообщать, когда связь пропала или вернулась": "Say when a connection is lost or back",
+ "Связь вернулась": "Connection is back",
+ "Связь пропала": "Connection lost"
 }

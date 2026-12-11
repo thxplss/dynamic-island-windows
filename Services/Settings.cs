@@ -48,6 +48,12 @@ public sealed class Settings
     public double? Top { get; set; }
     public bool Hidden { get; set; }
 
+    /// <summary>The network tile on Home: Tailscale, ZeroTier and the hosts below; the island says when one is lost or back.</summary>
+    public bool HomeNet { get; set; } = true;
+    /// <summary>Hosts to watch, one per line: "name=host" or "host" (a Tailscale peer by name or address, or anything to ping).</summary>
+    public List<string> NetHosts { get; set; } = [];
+    public bool NetAlerts { get; set; } = true;
+
     /// <summary>One island on each monitor (the second one is a real window of its own, see <see cref="WindowPlace"/>).</summary>
     public bool DualMonitor { get; set; }
     /// <summary>Where the second island is, whether it is swiped away, what it is attached to.</summary>

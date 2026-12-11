@@ -359,6 +359,10 @@
               <Border x:Name="ClaudePlanTile" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="14,10,14,8" Visibility="Collapsed">
                 <v:TaskListView x:Name="ClaudePlanList"/>
               </Border>
+              <!-- the networks (Tailscale, ZeroTier) and the hosts being watched -->
+              <Border x:Name="HomeNet" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="10,8" Visibility="Collapsed">
+                <WrapPanel x:Name="HomeNetChips"/>
+              </Border>
               <!-- the notifications the island has shown (messages, Claude, timers, downloads): a stack, swipe one away -->
               <v:NotificationStack x:Name="HomeMissed" Margin="4,12,4,0"/>
               <!-- apps you dropped here: click to open -->
@@ -1221,7 +1225,18 @@
                       <CheckBox x:Name="HomeMusicChip" Style="{StaticResource ChipToggle}" Content="Музыка" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeWeatherChip" Style="{StaticResource ChipToggle}" Content="Погода" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeAppsChip" Style="{StaticResource ChipToggle}" Content="Приложения" Click="HomeLayout_Click"/>
+                      <CheckBox x:Name="HomeNetChip" Style="{StaticResource ChipToggle}" Content="Сеть" Click="HomeLayout_Click"/>
                     </WrapPanel>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="СЕТЬ: УЗЛЫ ДЛЯ ПРОВЕРКИ" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="По одному в строке: «имя=адрес» или просто адрес. Устройство из Tailscale (по имени или адресу) проверяется по его статусу в Tailscale, остальное — пингом. Tailscale и ZeroTier показываются сами."/>
+                    <TextBox x:Name="NetHostsBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="70"
+                             VerticalScrollBarVisibility="Auto" LostFocus="NetHostsBox_LostFocus"/>
+                    <CheckBox x:Name="NetAlertsSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="NetAlerts_Click" Content="Сообщать, когда связь пропала или вернулась"/>
                   </StackPanel>
                 </Border>
                 <StackPanel x:Name="IslandHost"/>
