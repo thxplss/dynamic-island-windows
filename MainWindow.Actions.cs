@@ -326,7 +326,8 @@ public partial class MainWindow
             _recording.Stop();
             return;
         }
-        _recording.Start(_settings.RecordSystemAudio, _settings.RecordMicrophone);
+        // the screen this island is on (the second island records its own screen)
+        _recording.Start(_settings.RecordSystemAudio, _settings.RecordMicrophone, System.Windows.Forms.Screen.FromHandle(_hwnd).DeviceName);
         BuildHome();
         if (_mode != Mode.Compact) SetMode(Mode.Compact);
         UpdateEyesVisibility();

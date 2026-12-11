@@ -26,14 +26,19 @@ public sealed class ScreenRecording
         }
     }
 
-    public void Start(bool systemAudio, bool microphone)
+    /// <param name="device">The screen to record (e.g. \\.\DISPLAY4), the island's own; null: the main one.</param>
+    public void Start(bool systemAudio, bool microphone, string? device = null)
     {
         if (IsRecording) return;
 
-        var sources = new SourceOptions
+        // Windows' graphics capture, not desktop duplication: on a laptop with two graphics chips (Intel + NVIDIA) duplication
+        // fails on the screen the other chip drives ("The specified device interface or feature level is not supported")
+        var display = new DisplayRecordingSource(string.IsNullOrEmpty(device) ? DisplayRecordingSource.MainMonitor.DeviceName : device)
         {
-            RecordingSources = { new DisplayRecordingSource(DisplayRecordingSource.MainMonitor) },
+            RecorderApi = RecorderApi.WindowsGraphicsCapture,
+            IsBorderRequired = false,
         };
+        var sources = new SourceOptions { RecordingSources = { display } };
         var audio = new AudioOptions { IsAudioEnabled = systemAudio || microphone };
         audio.AudioSources ??= new List<AudioSourceBase>();
         if (systemAudio)
