@@ -46,9 +46,9 @@ public partial class MainWindow
         return node.ToJsonString();
     }
 
-    private void InitFirstIsland() { WatchSharedSettings(); InitNet(); InitSessions(); InitUsb(); InitGit(); InitSpotify(); }
+    private void InitFirstIsland() { WatchSharedSettings(); InitNet(); InitSessions(); InitUsb(); InitGit(); InitSpotify(); InitMouse(); }
 
-    private void InitSecondIsland() { WatchSharedSettings(); InitNet(); InitSessions(); InitUsb(); InitGit(); InitSpotify(); }
+    private void InitSecondIsland() { WatchSharedSettings(); InitNet(); InitSessions(); InitUsb(); InitGit(); InitSpotify(); InitMouse(); }
 
     private void WatchSharedSettings()
     {

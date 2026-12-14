@@ -376,6 +376,8 @@ public partial class MainWindow
             buttons,
             SettingsChoice(L.T("В центре"), "PillClock", [("time", L.T("Время")), ("timedate", L.T("Время и дата")), ("date", L.T("Дата"))], () => _settings.PillClock, v => _settings.PillClock = v),
             SettingsChoice(L.T("Справа"), "PillRight", right.ToArray(), () => _settings.PillRight, v => _settings.PillRight = v),
+            SettingsChoice(L.T("Мышь"), "PillMouse", [("always", L.T("Всегда")), ("low", L.T("Когда мало")), ("off", L.T("Нет"))],
+                () => _settings.PillMouse, v => { _settings.PillMouse = v; ApplyMouseSetting(); }),
             SettingsSwitch(L.T("12-часовой формат времени"), () => _settings.Clock12, v => _settings.Clock12 = v),
             SettingsSwitch(L.T("Показывать секунды"), () => _settings.ClockSeconds, v => _settings.ClockSeconds = v)));
 
@@ -487,11 +489,14 @@ public partial class MainWindow
     private StackPanel? _pillStatus;
     private System.Windows.Shapes.Ellipse? _pillNetDot;
     private TextBlock? _pillClaude;
+    private StackPanel? _pillMouse;
+    private TextBlock? _pillMouseText;
     private string _pillStatusKey = "";
 
     /// <summary>
     /// "Status": a dot for Tailscale (green up, red down) and, while a Claude Code or Codex session works or waits for you,
-    /// a mark with how many (orange working, yellow waiting). Nothing shows where there is nothing to say.
+    /// a mark with how many (orange working, yellow waiting), and the mouse's battery (see <see cref="MouseBattery"/>).
+    /// Nothing shows where there is nothing to say.
     /// </summary>
     private void UpdatePillStatus(bool playing)
     {
@@ -500,8 +505,16 @@ public partial class MainWindow
             _pillNetDot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Visibility = Visibility.Collapsed };
             _pillClaude = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
             _pillStatus = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _pillMouseText = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var glyph = new TextBlock { Text = "\uE962", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 12,
+                                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 3, 0) };
+            glyph.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(TextBlock.Foreground)) { Source = _pillMouseText });
+            _pillMouse = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _pillMouse.Children.Add(glyph);
+            _pillMouse.Children.Add(_pillMouseText);
             _pillStatus.Children.Add(_pillNetDot);
             _pillStatus.Children.Add(_pillClaude);
+            _pillStatus.Children.Add(_pillMouse);
             CompactRight.Children.Add(_pillStatus);
         }
         var ts = NetStatus.Latest?.Tailscale;
@@ -512,7 +525,10 @@ public partial class MainWindow
             else if (s.State == SessionState.Waiting) waiting++;
         }
         // only when something changed: this runs every tick
-        var key = $"{ts?.Up}|{working}|{waiting}|{_settings.ClaudeSidePill}";
+        var mouse = _settings.PillMouse == "off" ? null : MouseBattery.Latest;
+        if (mouse is { Percent: < 0 }) mouse = null;
+        if (mouse != null && _settings.PillMouse == "low" && (mouse.Charging || mouse.Percent > LowMouse)) mouse = null;
+        var key = $"{ts?.Up}|{working}|{waiting}|{_settings.ClaudeSidePill}|{mouse}";
         if (key == _pillStatusKey) return;
         _pillStatusKey = key;
         _pillNetDot!.Visibility = ts == null ? Visibility.Collapsed : Visibility.Visible;
@@ -521,8 +537,22 @@ public partial class MainWindow
         _pillClaude!.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         _pillClaude.Text = "✳" + (n > 1 ? " " + n : "");
         _pillClaude.Foreground = waiting > 0 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x0A)) : (Brush)FindResource("ClaudeOrange");
+        _pillMouse!.Visibility = mouse != null ? Visibility.Visible : Visibility.Collapsed;
+        if (mouse != null)
+        {
+            _pillMouse.Margin = new Thickness(ts != null || n > 0 ? 8 : 0, 0, 0, 0);
+            _pillMouseText!.Text = mouse.Percent + "%";
+            // the colours of the tray widget it replaces: blue charging, red at 15 % and less, yellow at 35 % and less
+            _pillMouseText.Foreground = mouse.Charging ? new SolidColorBrush(Color.FromRgb(0x50, 0xC8, 0xFF))
+                : mouse.Percent <= LowMouse ? NetRed
+                : mouse.Percent <= 35 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3C))
+                : (Brush)FindResource("Fg");
+            if (mouse.Asleep) _pillMouseText.Opacity = 0.5; else _pillMouseText.Opacity = 1;
+            _pillMouse.ToolTip = mouse.Asleep ? L.F("Мышь спит (последний заряд {0}%)", mouse.Percent)
+                : mouse.Charging ? L.F("Мышь: {0}%, заряжается", mouse.Percent) : L.F("Мышь: {0}%", mouse.Percent);
+        }
         _pillStatus.Margin = new Thickness(0, 0, 8, 0);
-        _pillStatus.Visibility = ts != null || n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _pillStatus.Visibility = ts != null || n > 0 || mouse != null ? Visibility.Visible : Visibility.Collapsed;
         RefitIsland();
     }
 

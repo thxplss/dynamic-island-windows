@@ -294,3 +294,21 @@ public class SpotifySignInTests
         Assert.Equal("access_denied", SpotifyApi.ParseCallback("GET /callback?error=access_denied&state=xyz HTTP/1.1").Error);
     }
 }
+
+public class MouseBatteryTests
+{
+    [Fact]
+    public void ACommandPacketIsReportEightWithItsCheckByte()
+    {
+        // as HATOR's own configurator sends it: report id 8, the command, zeros, and 85 − (sum) − 8 at the end
+        var p = MouseBattery.Packet(4);
+        Assert.Equal(17, p.Length);
+        Assert.Equal((byte)8, p[0]);
+        Assert.Equal((byte)4, p[1]);
+        Assert.All(p[2..16], b => Assert.Equal(0, b));
+        Assert.Equal((byte)(85 - 4 - 8), p[16]);
+    }
+
+    [Fact]
+    public void TheOnlineQuestionHasItsOwnCheckByte() => Assert.Equal((byte)(85 - 3 - 8), MouseBattery.Packet(3)[16]);
+}

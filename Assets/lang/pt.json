@@ -1287,5 +1287,14 @@
  "Черновик pull request": "Pull request em rascunho",
  "Открытый pull request": "Pull request aberta",
  "Сборки и PR с GitHub, уведомление, когда сборка закончилась": "Compilações e PRs do GitHub, aviso quando uma compilação termina",
- "Для частых проверок и закрытых репозиториев нужен вход в GitHub CLI (gh auth login) или переменная GH_TOKEN. Без них — раз в 10 минут и только открытые репозитории.": "Verificações frequentes e repositórios privados precisam do GitHub CLI conectado (gh auth login) ou da variável GH_TOKEN. Sem eles: a cada 10 minutos e só repositórios públicos."
+ "Для частых проверок и закрытых репозиториев нужен вход в GitHub CLI (gh auth login) или переменная GH_TOKEN. Без них — раз в 10 минут и только открытые репозитории.": "Verificações frequentes e repositórios privados precisam do GitHub CLI conectado (gh auth login) ou da variável GH_TOKEN. Sem eles: a cada 10 minutos e só repositórios públicos.",
+ "Заряд {0}%": "Restam {0}%",
+ "Когда мало": "Quando baixa",
+ "Мышь": "Mouse",
+ "Мышь HATOR": "Mouse HATOR",
+ "Мышь HATOR (спит)": "Mouse HATOR (em repouso)",
+ "Мышь садится": "Bateria do mouse fraca",
+ "Мышь спит (последний заряд {0}%)": "Mouse em repouso (última leitura {0}%)",
+ "Мышь: {0}%": "Mouse: {0}%",
+ "Мышь: {0}%, заряжается": "Mouse: {0}%, carregando"
 }

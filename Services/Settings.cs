@@ -111,6 +111,8 @@ public sealed class Settings
     public string PillClock { get; set; } = "time";
     /// <summary>The right side of the idle pill: "status" (Tailscale and Claude sessions), "battery" or "none".</summary>
     public string PillRight { get; set; } = "status";
+    /// <summary>The wireless mouse's battery in the pill's status: "always", "low" (15 % and less) or "off"; a notice at 15 % either way unless "off".</summary>
+    public string PillMouse { get; set; } = "always";
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
     public List<string> HiddenTabs { get; set; } = [];
