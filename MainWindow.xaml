@@ -1068,6 +1068,7 @@
                                Text="По одному в строке: «имя=адрес» или просто адрес. Устройство из Tailscale (по имени или адресу) проверяется по его статусу в Tailscale, остальное — пингом. Tailscale и ZeroTier показываются сами."/>
                     <TextBox x:Name="NetHostsBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="70"
                              VerticalScrollBarVisibility="Auto" LostFocus="NetHostsBox_LostFocus"/>
+                    <CheckBox x:Name="NetRouterSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="NetRouter_Click" Content="Показывать роутер (основной шлюз) и его пинг"/>
                     <CheckBox x:Name="NetAlertsSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="NetAlerts_Click" Content="Сообщать, когда связь пропала или вернулась"/>
                   </StackPanel>
                 </Border>

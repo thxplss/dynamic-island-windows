@@ -341,3 +341,37 @@ public class SerialLogTests
     [InlineData("/dev/ttyUSB0", int.MaxValue)]
     public void PortsSortByTheirNumber(string name, int n) => Assert.Equal(n, DynamicIsland.Views.SerialLog.PortNumber(name));
 }
+
+public class ZeroTierAndRouterTests
+{
+    [Fact]
+    public void JoinedNetworksComeWithTheirNameStateAndIPv4()
+    {
+        const string json = """
+        [
+          {"id":"8056c2e21c000001","name":"home-lab","status":"OK","assignedAddresses":["fd80::1/88","10.147.17.5/24"]},
+          {"id":"a09acf0233000002","name":"","status":"REQUESTING_CONFIGURATION","assignedAddresses":[]},
+          {"id":"c0ffee0000000003","name":"drones","status":"ACCESS_DENIED"}
+        ]
+        """;
+        var nets = NetStatus.ParseZeroTierNets(json);
+        Assert.Equal(3, nets.Count);
+        Assert.Equal(("home-lab", (bool?)true, "", "10.147.17.5"), (nets[0].Label, nets[0].Up, nets[0].Detail, nets[0].Address));
+        Assert.Equal(("a09acf0233000002", (bool?)false, "…"), (nets[1].Label, nets[1].Up, nets[1].Detail));
+        Assert.Equal("denied", nets[2].Detail);
+    }
+
+    [Theory]
+    [InlineData("[]", 0)]
+    [InlineData("{\"error\":\"unauthorized\"}", 0)]
+    [InlineData("not json", 0)]
+    public void AnAnswerThatIsNotAListIsNoNetworks(string json, int n) => Assert.Equal(n, NetStatus.ParseZeroTierNets(json).Count);
+
+    [Theory]
+    [InlineData("ZeroTier Virtual Port", true)]
+    [InlineData("Tailscale Tunnel", true)]
+    [InlineData("vEthernet (Default Switch)", true)]
+    [InlineData("Intel(R) Ethernet Controller I225-V", false)]
+    [InlineData("Realtek RTL8852BE WiFi 6 802.11ax PCIe Adapter", false)]
+    public void TunnelsAndVirtualSwitchesAreNotTheWayOut(string name, bool isVirtual) => Assert.Equal(isVirtual, NetStatus.IsVirtual(name));
+}

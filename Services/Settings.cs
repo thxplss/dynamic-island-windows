@@ -50,6 +50,8 @@ public sealed class Settings
     /// <summary>Hosts to watch, one per line: "name=host" or "host" (a Tailscale peer by name or address, or anything to ping).</summary>
     public List<string> NetHosts { get; set; } = [];
     public bool NetAlerts { get; set; } = true;
+    /// <summary>Ping the router (the default gateway) and show it on the network tile.</summary>
+    public bool NetRouter { get; set; } = true;
     /// <summary>The list of Claude Code / Codex sessions on Home (working, waiting for you, done).</summary>
     public bool HomeClaude { get; set; } = true;
     /// <summary>Claude Code's work as its own little island beside the main one (like a Discord call).</summary>

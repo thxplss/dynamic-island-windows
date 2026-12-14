@@ -18,11 +18,15 @@ public sealed class NetSnapshot
 {
     public NetItem? Tailscale { get; init; }
     public NetItem? ZeroTier { get; init; }
+    /// <summary>The ZeroTier networks this computer has joined, when its local service lets us ask (name, OK or not, address).</summary>
+    public List<NetItem> ZeroTierNets { get; init; } = [];
+    /// <summary>The router this computer goes out through (its default gateway), pinged.</summary>
+    public NetItem? Router { get; init; }
     public List<NetItem> Hosts { get; init; } = [];
     /// <summary>The Tailscale peers (for the tooltip and the menu).</summary>
     public List<NetPeerInfo> Peers { get; init; } = [];
     public DateTime At { get; init; } = DateTime.Now;
-    public bool Any => Tailscale != null || ZeroTier != null || Hosts.Count > 0;
+    public bool Any => Tailscale != null || ZeroTier != null || Router != null || Hosts.Count > 0;
 }
 
 /// <summary>
@@ -38,6 +42,9 @@ public static class NetStatus
 
     private static CancellationTokenSource? _cts;
     private static Func<IReadOnlyList<string>> _hosts = () => [];
+    private static Func<bool> _router = () => true;
+    /// <summary>The label the router is watched under (its "lost"/"back" notices), set by the island in its own language.</summary>
+    public static string RouterLabel { get; set; } = "Router";
     private static readonly SemaphoreSlim Wake = new(0);
 
     // per watched thing: consecutive failures, whether "lost" was already said, and when
@@ -51,9 +58,10 @@ public static class NetStatus
     // the peers seen while Tailscale answered: when it does not (a slow answer, stopped), they are not "down", just not known
     private static readonly HashSet<string> KnownPeers = new(StringComparer.OrdinalIgnoreCase);
 
-    public static void Start(Func<IReadOnlyList<string>> hosts)
+    public static void Start(Func<IReadOnlyList<string>> hosts, Func<bool>? router = null)
     {
         _hosts = hosts;
+        _router = router ?? (() => true);
         if (_cts != null) { Poke(); return; }
         var cts = _cts = new CancellationTokenSource();
         _ = Task.Run(() => Loop(cts.Token));
@@ -103,6 +111,12 @@ public static class NetStatus
     {
         var (ts, peers) = await Task.Run(ReadTailscale, ct);
         var zt = ReadZeroTier();
+        var ztNets = zt != null ? await ReadZeroTierNetsAsync(ct) : [];
+        if (zt != null && ztNets.Count > 0)
+        {
+            int ok = ztNets.Count(n => n.Up == true);
+            zt = zt with { Detail = ok == ztNets.Count ? (ztNets.Count == 1 ? ztNets[0].Label : $"{ok}") : $"{ok}/{ztNets.Count}" };
+        }
 
         Transition(ref _tsUp, ts?.Up, "Tailscale", alerts);
         Transition(ref _ztUp, zt?.Up, "ZeroTier", alerts);
@@ -126,6 +140,12 @@ public static class NetStatus
             if (!tsAnswered && KnownPeers.Contains(host)) { hosts.Add(new NetItem(label, null, "Tailscale ?", host)); continue; }
             pings.Add((label, host));
         }
+        NetItem? router = null;
+        if (_router() && DefaultGateway() is { } gw)
+        {
+            var (ok, ms) = await PingAsync(gw, ct);
+            router = Judge(RouterLabel, ok, ok ? $"{ms} ms" : "ping", alerts, gw, "router");
+        }
         var results = await Task.WhenAll(pings.Select(async p => (p.Label, p.Host, Result: await PingAsync(p.Host, ct))));
         foreach (var (label, address, (ok, ms)) in results)
             hosts.Add(Judge(label, ok, ok ? $"{ms} ms" : "ping", alerts, address));
@@ -133,7 +153,7 @@ public static class NetStatus
         _seeding = false;
         return new NetSnapshot
         {
-            Tailscale = ts, ZeroTier = zt, Hosts = hosts,
+            Tailscale = ts, ZeroTier = zt, ZeroTierNets = ztNets, Router = router, Hosts = hosts,
             Peers = peers,
         };
     }
@@ -256,4 +276,115 @@ public static class NetStatus
         }
         catch { return null; }
     }
+
+    /// <summary>
+    /// The ZeroTier service's own list of joined networks, from its local API (port 9993) with the key the ZeroTier app
+    /// leaves for this user (or the service's own, when this user may read it). Empty when neither is there.
+    /// </summary>
+    private static async Task<List<NetItem>> ReadZeroTierNetsAsync(CancellationToken ct)
+    {
+        var token = ZeroTierToken();
+        if (token == null) return [];
+        try
+        {
+            using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, "http://127.0.0.1:9993/network");
+            req.Headers.Add("X-ZT1-Auth", token);
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(2000);
+            using var res = await ZtHttp.SendAsync(req, cts.Token);
+            if (!res.IsSuccessStatusCode) return [];
+            return ParseZeroTierNets(await res.Content.ReadAsStringAsync(cts.Token));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return []; }
+        catch (System.Net.Http.HttpRequestException) { return []; }
+    }
+
+    private static readonly System.Net.Http.HttpClient ZtHttp = new(new System.Net.Http.HttpClientHandler { UseProxy = false });
+    private static string? _ztToken;
+    private static DateTime _ztTokenAt;
+
+    private static string? ZeroTierToken()
+    {
+        if (DateTime.Now - _ztTokenAt < TimeSpan.FromMinutes(5)) return _ztToken;
+        _ztTokenAt = DateTime.Now;
+        _ztToken = null;
+        foreach (var path in new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZeroTier", "authtoken.secret"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ZeroTier", "One", "authtoken.secret"),
+        })
+            try { if (File.Exists(path)) { var t = File.ReadAllText(path).Trim(); if (t.Length > 0) { _ztToken = t; break; } } }
+            catch { }   // the service's own key is for administrators only
+        return _ztToken;
+    }
+
+    /// <summary>The /network answer: each joined network as a line — its name (or id), OK or its status, its first IPv4.</summary>
+    internal static List<NetItem> ParseZeroTierNets(string json)
+    {
+        var list = new List<NetItem>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return list;
+            foreach (var n in doc.RootElement.EnumerateArray())
+            {
+                string id = n.TryGetProperty("id", out var i) ? i.GetString() ?? "" : "";
+                string name = n.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : "";
+                string status = n.TryGetProperty("status", out var st) ? st.GetString() ?? "" : "";
+                string ip = "";
+                if (n.TryGetProperty("assignedAddresses", out var aa) && aa.ValueKind == JsonValueKind.Array)
+                    foreach (var a in aa.EnumerateArray())
+                    {
+                        var v = a.GetString() ?? "";
+                        int slash = v.IndexOf('/');
+                        var addr = slash > 0 ? v[..slash] : v;
+                        if (addr.Contains('.')) { ip = addr; break; }
+                    }
+                bool ok = status == "OK";
+                string detail = ok ? "" : status switch
+                {
+                    "REQUESTING_CONFIGURATION" => "…",
+                    "ACCESS_DENIED" => "denied",
+                    "NOT_FOUND" => "not found",
+                    "" => "?",
+                    _ => status.ToLowerInvariant(),
+                };
+                list.Add(new NetItem(name.Length > 0 ? name : id, ok, detail, ip, "zerotier"));
+            }
+        }
+        catch (JsonException) { }
+        return list;
+    }
+
+    // ------------------------------------------------------------------ the router
+
+    /// <summary>
+    /// The IPv4 gateway of the interface this computer goes out through: up, not a tunnel (Tailscale, ZeroTier, VPNs and
+    /// virtual switches have no gateway or a made-up one); with two (cable and Wi-Fi), the faster.
+    /// </summary>
+    private static string? DefaultGateway()
+    {
+        try
+        {
+            var best = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
+                            && !IsVirtual(n.Description) && !IsVirtual(n.Name))
+                .Select(n =>
+                {
+                    var ip = n.GetIPProperties();
+                    var gw = ip.GatewayAddresses.Select(g => g.Address)
+                        .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !a.Equals(System.Net.IPAddress.Any));
+                    return (Gw: gw, n.Speed);
+                })
+                .Where(x => x.Gw != null)
+                .OrderByDescending(x => x.Speed)
+                .FirstOrDefault();
+            return best.Gw?.ToString();
+        }
+        catch { return null; }
+    }
+
+    internal static bool IsVirtual(string name) =>
+        new[] { "ZeroTier", "Tailscale", "WireGuard", "OpenVPN", "TAP-", "Hyper-V", "vEthernet", "VirtualBox", "VMware", "Npcap", "Radmin", "Hamachi" }
+            .Any(w => name.Contains(w, StringComparison.OrdinalIgnoreCase));
 }

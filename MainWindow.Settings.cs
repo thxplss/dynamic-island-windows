@@ -227,6 +227,7 @@ public partial class MainWindow
         GitHubChecksSwitch.IsChecked = _settings.GitHubChecks;
         NetHostsBox.Text = string.Join(Environment.NewLine, _settings.NetHosts);
         NetAlertsSwitch.IsChecked = _settings.NetAlerts;
+        NetRouterSwitch.IsChecked = _settings.NetRouter;
         UsbAlertsSwitch.IsChecked = _settings.UsbAlerts;
         HomeAppsChip.IsChecked = _settings.HomeApps;
         HoverSwitch.IsChecked = _settings.ExpandOnHover;

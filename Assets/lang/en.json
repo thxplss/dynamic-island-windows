@@ -1362,5 +1362,8 @@
  "Сохранено: {0}": "Saved: {0}",
  "Сохранить…": "Save…",
  "нажмите, чтобы открыть лог порта": "click to open the port log",
- "плата снова на связи": "board is back"
+ "плата снова на связи": "board is back",
+ "Роутер": "Router",
+ "Копировать мой адрес в {0}": "Copy my address in {0}",
+ "Показывать роутер (основной шлюз) и его пинг": "Show the router (default gateway) and its ping"
 }

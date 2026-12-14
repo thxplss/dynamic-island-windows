@@ -1315,5 +1315,8 @@
  "Сохранено: {0}": "Guardado: {0}",
  "Сохранить…": "Guardar…",
  "нажмите, чтобы открыть лог порта": "pulsa para abrir el registro del puerto",
- "плата снова на связи": "la placa volvió"
+ "плата снова на связи": "la placa volvió",
+ "Роутер": "Router",
+ "Копировать мой адрес в {0}": "Copiar mi dirección en {0}",
+ "Показывать роутер (основной шлюз) и его пинг": "Mostrar el router (puerta de enlace) y su ping"
 }

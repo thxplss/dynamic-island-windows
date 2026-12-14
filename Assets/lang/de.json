@@ -1315,5 +1315,8 @@
  "Сохранено: {0}": "Gespeichert: {0}",
  "Сохранить…": "Speichern…",
  "нажмите, чтобы открыть лог порта": "klicken für das Port-Log",
- "плата снова на связи": "Platine wieder da"
+ "плата снова на связи": "Platine wieder da",
+ "Роутер": "Router",
+ "Копировать мой адрес в {0}": "Meine Adresse in {0} kopieren",
+ "Показывать роутер (основной шлюз) и его пинг": "Router (Standardgateway) und seinen Ping zeigen"
 }
