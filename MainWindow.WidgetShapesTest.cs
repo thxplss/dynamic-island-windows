@@ -340,7 +340,8 @@ public partial class MainWindow
         // snow settling with the snowfall on but unable to reach the island: the island's own flakes
         _settings.NewYearSnow = true; _settings.NewYearSnowfall = true; ApplyNewYear();
         await Task.Delay(1500);
-        Check($"snow on the island, snowfall reaches it: {SnowfallReaches}, the island's own flakes: {SnowLayer.Snow}", SnowLayer.Snow == !SnowfallReaches);
+        Check($"snow on the island, snowfall reaches it: {SnowfallReaches}, the desktop round the island: {_desktopSeen && _desktopAround}, the island's own flakes: {SnowLayer.Snow}",
+              SnowLayer.Snow == (!SnowfallReaches && _desktopSeen && _desktopAround));
         CloseSnowfall();
 
         Log.Write($"settingstest: {(fails == 0 ? "all ok" : fails + " FAILED")}");

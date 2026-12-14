@@ -13,7 +13,7 @@ $body = [Console]::In.ReadToEnd()
 $isPermission = $Event -eq 'PermissionRequest'
 $path = if ($isPermission) { 'permission' } else { 'notify' }
 $timeout = if ($isPermission) { 115 } else { 3 }
-$src = if ($Source -eq 'codex') { 'codex' } else { 'claude' }
+$src = if ($Source -eq 'codex' -or $Source -eq 'antigravity') { $Source } else { 'claude' }
 
 function Write-HookLog([string]$what) {
     try {
@@ -53,4 +53,6 @@ else {
 
 # Codex wants JSON (not plain text) on stdout from a Stop hook
 if ($src -eq 'codex' -and $Event -eq 'Stop') { [Console]::Out.Write('{}') }
+# Antigravity wants a decision: anything but "continue" lets the agent stop
+if ($src -eq 'antigravity' -and $Event -eq 'Stop') { [Console]::Out.Write('{"decision":"stop"}') }
 exit 0

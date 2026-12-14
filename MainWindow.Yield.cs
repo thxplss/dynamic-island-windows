@@ -82,9 +82,8 @@ public partial class MainWindow
 
     private void ClickThrough(bool on)
     {
-        if (_hwnd == IntPtr.Zero) return;
-        int ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
-        Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, on ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
+        _yieldThrough = on;
+        ApplyClickThrough();
     }
 
     /// <summary>The program in front, by process name (lower case); null for the desktop, the taskbar, a minimized window.</summary>

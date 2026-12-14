@@ -234,8 +234,8 @@ public partial class MainWindow
             Edge.Bottom => (0.0, -o),
             _ => (0.0, o),
         };
-        IslandShift.X = _bodyX.Value + x;
-        IslandShift.Y = _bodyY.Value + y;
+        IslandShift.X = _bodyX.Value + _magX.Value + x + _shake.Value;
+        IslandShift.Y = _bodyY.Value + _magY.Value + y;
     }
 
     /// <summary>How far it goes into its edge to be out of sight.</summary>
@@ -297,7 +297,7 @@ public partial class MainWindow
         }
         Turn(g);
         if (!on) _rowLook.Clear();
-        CompactTime.FontSize = on ? 12 : 13;
+        CompactTime.FontSize = on ? 12 : ClockSize;
         CompactTime.TextAlignment = on ? TextAlignment.Center : TextAlignment.Left;
         FitUprightText();
     }
@@ -615,13 +615,13 @@ public partial class MainWindow
         await Put("right", false, b.Right / k - 40, (b.Top + b.Bottom) / 2.0 / k);
         var from = IslandCenter();
         _pressCursor = from; _pressWindow = new Point(_px.Value, _py.Value); _pressed = true; _dragging = true; _posActive = true;
-        _px.Stiffness = _py.Stiffness = 1500; _px.Damping = _py.Damping = 72;
+        _px.Use(MotionSpec.Hand); _py.Use(MotionSpec.Hand);
         StartRendering();
         _testCursor = (from, new Vector(-b.Width / k * 0.7 / 0.8, 0), DateTime.UtcNow);
         await Task.Delay(800);
         _testCursor = (CursorDip(), new Vector(), DateTime.UtcNow);
         await Task.Delay(100);
-        _dragging = false; _pressed = false; _px.Stiffness = _py.Stiffness = 560; _px.Damping = _py.Damping = 38;
+        _dragging = false; _pressed = false; _px.Use(MotionSpec.Glide); _py.Use(MotionSpec.Glide);
         DropAt(new Vector()); _testCursor = null; StartRendering();
         await Task.Delay(1800);
         Check($"dragged from the right side to the left half: on the left side now ({_settings.Attach})", _settings.Attach == "left" && Math.Abs(Isl().Left - wa.Left) < 2);

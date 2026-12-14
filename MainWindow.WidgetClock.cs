@@ -211,7 +211,7 @@ public partial class MainWindow
         var presets = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
         foreach (var m in new[] { 5, 10, 25, 60 })
         {
-            var p = Pill(m < 60 ? L.F("{0} мин", m) : L.T("1 ч"), () => { if (MayReplaceTimer(TimerKind.Timer)) StartQuickTimer(TimeSpan.FromMinutes(m)); }, null, double.NaN, 28);
+            var p = Pill(m < 60 ? L.F("{0} мин", m) : L.T("1 ч"), () => StartQuickTimer(TimeSpan.FromMinutes(m)), null, double.NaN, 28);
             p.Margin = new Thickness(2, 0, 2, 0); p.Padding = new Thickness(8, 0, 8, 0);
             presets.Children.Add(p);
         }
@@ -245,9 +245,9 @@ public partial class MainWindow
         {
             if (!MayReplaceTimer(TimerKind.Pomodoro)) return;
             if (_timer.Kind != TimerKind.Pomodoro) _timer.SetKind(TimerKind.Pomodoro);
-            if (_timer.Running) _timer.Pause(); else _timer.Start();
+            if (_timer.Running) _timer.Pause(); else { _timer.Start(); PomodoroFocusOn(); }
             RenderTimer();
-        }, () => { if (_timer.Kind == TimerKind.Pomodoro) { _timer.Reset(); RenderTimer(); } });
+        }, () => { if (_timer.Kind == TimerKind.Pomodoro) { _timer.Reset(); PomodoroFocusOff(); RenderTimer(); } });
         controls.Margin = new Thickness(0, 8, 0, 0);
 
         FrameworkElement Stepper(string label, Func<int> get, Action<int> put, int min, int max)
@@ -302,7 +302,7 @@ public partial class MainWindow
         void Rebuild()
         {
             list.Children.Clear();
-            foreach (var a in _settings.Alarms.Take(4))
+            foreach (var a in _settings.Alarms.Take(DayPlan.MaxAlarms))
             {
                 var alarm = a;
                 var time = W(a.Time.ToString(@"hh\:mm"), 22, FontWeights.Light, a.Enabled ? Brushes.White : Dim, big: true);
@@ -326,7 +326,7 @@ public partial class MainWindow
                                          Background = a == picked ? Solid(0xFF, 0xFF, 0xFF, 0x22) : Solid(0xFF, 0xFF, 0xFF, 0x0E) };
                 list.Children.Add(plate);
             }
-            if (_settings.Alarms.Count < 4)
+            if (_settings.Alarms.Count < DayPlan.MaxAlarms)
             {
                 var add = Pill("+ " + L.T("Будильник"), () =>
                 {
@@ -403,6 +403,8 @@ public partial class MainWindow
     private System.Media.SoundPlayer? _alarmFallback;
     private Views.SideToast? _alarmCard;
     private Views.NotificationStack.Item? _alarmKept;
+    /// <summary>The alarms the card rings for now: two set for one time share the card, and "Snooze" is for both.</summary>
+    private readonly List<Alarm> _ringing = [];
 
     /// <summary>Once a second (the island's slow tick): an alarm that is due rings.</summary>
     private void CheckAlarms()
@@ -428,7 +430,9 @@ public partial class MainWindow
     {
         var orange = new SolidColorBrush(ClockOrange);
         var title = L.T("Будильник") + " · " + a.Time.ToString(@"hh\:mm");
-        string? label = a.Label.Length > 0 ? a.Label : null;
+        if (!_ringing.Contains(a)) _ringing.Add(a);
+        var labels = _ringing.Select(r => r.Label).Where(l => l.Length > 0).Distinct().ToList();
+        string? label = labels.Count > 0 ? string.Join(" · ", labels) : null;
         if (_alarmKept != null) HomeMissed.Forget(_alarmKept);
         _alarmKept = new("\ue823", orange, title, label, DateTime.Now, null);
         HomeMissed.Add(_alarmKept);   // still there if nobody was at the PC
@@ -438,16 +442,17 @@ public partial class MainWindow
         {
             _alarmCard = new Views.SideToast { HideFromCapture = HideFromCapture };
             _alarmCard.Gone += StopAlarmSound;   // the card goes (a button, a click, a minute passed): so does the sound
+            _alarmCard.Gone += _ringing.Clear;
         }
-        var alarm = a;
+        var ringing = _ringing.ToList();
         void Seen() { if (_alarmKept != null) HomeMissed.Forget(_alarmKept); _alarmKept = null; }
         _alarmCard.Show(AlarmCardPlace(), "\ue823", orange, title, label ?? L.T("Нажмите, чтобы выключить"), Seen, 60000,
             [(L.T("Отложить"), () =>
             {
                 Seen();
-                AlarmService.Snooze(alarm, DateTime.Now);
+                foreach (var r in ringing) AlarmService.Snooze(r, DateTime.Now);
                 if (!Settings.ReadOnly) _settings.Save();
-                ShowToast("\ue823", L.F("Отложено до {0:HH:mm}", alarm.Snoozed!.Value), label, null, orange);
+                ShowToast("\ue823", L.F("Отложено до {0:HH:mm}", ringing[0].Snoozed!.Value), label, null, orange);
             }), (L.T("Выключить"), Seen)],
             under: true, sticky: true);
         Character.Cheer();

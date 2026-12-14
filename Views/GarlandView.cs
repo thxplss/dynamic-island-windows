@@ -45,6 +45,31 @@ public sealed class GarlandView : FrameworkElement
     /// <summary>Light graphics: the lights shine steadily.</summary>
     public bool Still { get; set; }
 
+    /// <summary>
+    /// The lights' glow is drawn by Windows' composition (twinkling there, on the graphics card): here only what
+    /// stands still is drawn, once. (Twinkling here, it made WPF draw the island's whole window ten times a second.)
+    /// </summary>
+    public bool GlowElsewhere
+    {
+        get => _glowElsewhere;
+        set { if (_glowElsewhere == value) return; _glowElsewhere = value; InvalidateVisual(); }
+    }
+    private bool _glowElsewhere;
+
+    /// <summary>Goes up each time the garland is built anew (another size, kind or place): its glows are elsewhere too.</summary>
+    public int Builds { get; private set; }
+
+    /// <summary>A light's glow: where (this element's coordinates), its colour and radius, and its strength over time (Base + Amp·sin(t·Speed + Phase)).</summary>
+    public readonly record struct Glow(Point At, Color Color, double Radius, double Speed, double Phase, double Base, double Amp);
+
+    /// <summary>The glows of the lights as built now.</summary>
+    public IEnumerable<Glow> Glows => _lights.Select(l => _kind switch
+    {
+        "bulbs" => new Glow(l.At + l.Out * 8, l.Color, 15, l.Speed, l.Phase, 0.35 + 0.65 * 0.62, 0.65 * 0.38),
+        "stars" => new Glow(l.At, l.Color, l.Size * 2.8, l.Speed, l.Phase, 0.4 + 0.6 * 0.62, 0.6 * 0.38),
+        _ => new Glow(l.At, l.Color, l.Size * 4.2, l.Speed, l.Phase, 0.62, 0.38),
+    });
+
     public void Step(double dt)
     {
         _t += dt;
@@ -99,6 +124,7 @@ public sealed class GarlandView : FrameworkElement
 
     private void Build()
     {
+        Builds++;
         _lights.Clear();
         var pill = Pill;
         var line = Outline(pill, Docked);
@@ -263,13 +289,13 @@ public sealed class GarlandView : FrameworkElement
         if (_still != null) dc.DrawDrawing(_still);
         foreach (var l in _lights)
         {
-            double b = Still ? 0.9 : 0.62 + 0.38 * Math.Sin(_t * l.Speed + l.Phase);
+            double b = Still ? 0.9 : _glowElsewhere ? 0.75 : 0.62 + 0.38 * Math.Sin(_t * l.Speed + l.Phase);
             switch (_kind)
             {
-                case "bulbs": DrawBulb(dc, l, b); break;
-                case "stars": DrawStar(dc, l, b); break;
+                case "bulbs": DrawBulb(dc, l, b, !_glowElsewhere); break;
+                case "stars": DrawStar(dc, l, b, !_glowElsewhere); break;
                 default:
-                    GlowAt(dc, l.Color, b, l.At, l.Size * 4.2);
+                    if (!_glowElsewhere) GlowAt(dc, l.Color, b, l.At, l.Size * 4.2);
                     dc.DrawEllipse(Socket, null, l.At - l.Out * (l.Size * 0.9), l.Size * 0.55, l.Size * 0.55);
                     dc.DrawEllipse(Core, null, l.At, l.Size * (0.75 + 0.25 * b), l.Size * (0.75 + 0.25 * b));
                     break;
@@ -294,11 +320,11 @@ public sealed class GarlandView : FrameworkElement
         return g;
     }
 
-    private static void DrawBulb(DrawingContext dc, Light l, double b)
+    private static void DrawBulb(DrawingContext dc, Light l, double b, bool glow)
     {
         double angle = Math.Atan2(l.Out.Y, l.Out.X) * 180 / Math.PI - 90;
         var tip = l.At + l.Out * 8;
-        GlowAt(dc, l.Color, 0.35 + 0.65 * b, tip, 15);
+        if (glow) GlowAt(dc, l.Color, 0.35 + 0.65 * b, tip, 15);
         dc.PushTransform(new TranslateTransform(l.At.X, l.At.Y));
         dc.PushTransform(new RotateTransform(angle));
         var c = l.Color;
@@ -328,9 +354,9 @@ public sealed class GarlandView : FrameworkElement
         return s;
     }
 
-    private static void DrawStar(DrawingContext dc, Light l, double b)
+    private static void DrawStar(DrawingContext dc, Light l, double b, bool glow)
     {
-        GlowAt(dc, l.Color, 0.4 + 0.6 * b, l.At, l.Size * 2.8);
+        if (glow) GlowAt(dc, l.Color, 0.4 + 0.6 * b, l.At, l.Size * 2.8);
         dc.PushTransform(new TranslateTransform(l.At.X, l.At.Y));
         dc.PushTransform(new RotateTransform(Math.Atan2(l.Out.Y, l.Out.X) * 180 / Math.PI + 90));
         var c = l.Color;

@@ -24,6 +24,7 @@ public partial class MainWindow
         if (!_settings.Onboarded)
         {
             _settings.Onboarded = true;
+            _settings.AtelierTipShown = true;   // the welcome card tells of it
             _settings.SeenVersion = ver;
             _settings.Save();
             Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); ShowWelcome(); });
@@ -171,6 +172,7 @@ public partial class MainWindow
                 Row("", L.T("Перетащите файл на остров"), L.T("Отправить в чат, сжать фото, упаковать в ZIP или положить на полку."));
                 Row("", L.T("Alt + Пробел — строка команд"), L.T("Запуск программ, калькулятор, «таймер 10», «напомни…»."));
                 Row("", L.T("Колесо мыши над островом"), L.T("Переключает то, что он показывает: таймер, музыку, звонок."));
+                Row("", L.T("Alt + клик по части острова"), L.T("Ателье: часы, обложка, пилюля и вкладки настраиваются прямо на острове."));
             }
 
             buttons.Children.Add(dots);

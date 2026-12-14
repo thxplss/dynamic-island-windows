@@ -12,16 +12,46 @@ namespace DynamicIsland.Services;
 /// </summary>
 public static class Motion
 {
-    public static bool Reduced => !SystemParameters.ClientAreaAnimation;
+    /// <summary>Settings > Appearance > Motion: "off", "calm" or "full".</summary>
+    public static string Level { get; set; } = "full";
+
+#if DEBUG
+    /// <summary>Tests: Windows' switches as if set so (they are never changed for a test).</summary>
+    public static bool? TestSystemReduced, TestNoTransparency;
+#endif
+
+    /// <summary>Windows' "Animation effects" off.</summary>
+    public static bool SystemReduced
+    {
+        get
+        {
+#if DEBUG
+            if (TestSystemReduced is { } t) return t;
+#endif
+            return !SystemParameters.ClientAreaAnimation;
+        }
+    }
+
+    /// <summary>Least motion (Windows' animations off, or "Выкл" here): things fade or just change; nothing bounces or wobbles.</summary>
+    public static bool Reduced => Level == "off" || SystemReduced;
+
+    /// <summary>"Сдержанно" or less: everything still moves, but no spring goes past its goal and nothing wobbles.</summary>
+    public static bool Calm => Reduced || Level == "calm";
 
     private static bool _noTransparency;
     private static DateTime _checked;
+
+    /// <summary>Windows said a setting changed: the transparency switch is read again next time.</summary>
+    public static void Forget() => _checked = default;
 
     /// <summary>Windows' "Transparency effects" off (read at most every few seconds).</summary>
     public static bool NoTransparency
     {
         get
         {
+#if DEBUG
+            if (TestNoTransparency is { } t) return t;
+#endif
             if ((DateTime.Now - _checked).TotalSeconds < 5) return _noTransparency;
             _checked = DateTime.Now;
             try

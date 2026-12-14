@@ -67,7 +67,7 @@ public sealed partial class CharacterView : FrameworkElement
     private double _nextBlink = 2;
     private double _blink;           // 0 open … 1 closed
     private double _happy;           // seconds of "happy" left
-    private readonly Spring _jump = new(0) { Stiffness = 260, Damping = 9 };
+    private readonly Spring _jump = new(0, MotionSpec.CharacterJump);
     private double _lookX, _lookY, _beat;
     private readonly Random _rng = new();
 
@@ -112,7 +112,7 @@ public sealed partial class CharacterView : FrameworkElement
 
     public void Tick(double dt)
     {
-        if (PerfFreeze) return;
+        if (PerfFreeze || _kind == "none" && !Placeholder) return;   // nothing drawn: nothing to redraw
         _real += dt;
         // hand-drawn mode animates "on twos": the picture changes 12 times a second, not 30
         double t = Sketch ? Math.Floor(_real * 12) / 12 : _real;
@@ -142,8 +142,10 @@ public sealed partial class CharacterView : FrameworkElement
         // a calm character breathes slowly: 15 redraws a second are enough, 8 while asleep.
         // Anything lively (an emotion, a jump, music, the eyes following the cursor) gets the full 30.
         _sinceDraw += dt;
-        bool lively = _emoteLeft > 0 || _happy > 0 || !_jump.IsSettled || _blink > 0 || Mood == CharacterMood.Music
-                      || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015 || _beat > 0.02;
+        // the pulse line has no eyes: the cursor and a blink change nothing in it
+        bool eyes = _kind != "pulse";
+        bool lively = _emoteLeft > 0 || _happy > 0 || !_jump.IsSettled || Mood == CharacterMood.Music || _beat > 0.02
+                      || eyes && (_blink > 0 || Math.Abs(_lookX - _drawnLookX) > 0.015 || Math.Abs(_lookY - _drawnLookY) > 0.015);
         double interval = lively ? 0 : Mood == CharacterMood.Sleep ? 1 / 8.0 : 1 / 15.0;
         if (_sinceDraw + 1e-6 < interval) return;
         _sinceDraw = 0;
@@ -155,12 +157,20 @@ public sealed partial class CharacterView : FrameworkElement
     // ------------------------------------------------------------------ drawing
 
     private Brush _fg = Brushes.White, _dark = Brushes.Black, _accent = Brushes.LimeGreen;
+    private (Color Tint, Brush Brush)? _tinted;
+    private (Brush For, Pen Pen)? _pulsePen;
 
     protected override void OnRender(DrawingContext dc)
     {
         _fg = TryFindResource("Fg") as Brush ?? Brushes.White;
         _dark = TryFindResource("PlayFg") as Brush ?? Brushes.Black;
-        _accent = Tint is Color c ? new SolidColorBrush(c) : TryFindResource("Accent") as Brush ?? Brushes.LimeGreen;
+        // one frozen brush per tint, not a new one thirty times a second
+        if (Tint is Color c)
+        {
+            if (_tinted is not { } t || t.Tint != c) { var b = new SolidColorBrush(c); b.Freeze(); _tinted = (c, b); }
+            _accent = _tinted.Value.Brush;
+        }
+        else _accent = TryFindResource("Accent") as Brush ?? Brushes.LimeGreen;
 
         _emoNow = _emoteLeft > 0 ? _emote : Emotion.None;
         var mood = _happy > 0 || _emoNow == Emotion.Laugh ? CharacterMood.Happy : Mood;
@@ -539,7 +549,14 @@ public sealed partial class CharacterView : FrameworkElement
                 else c.LineTo(new Point(x, y), true, true);
             }
         }
-        dc.DrawGeometry(null, new Pen(_accent, 1.7) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, g);
+        g.Freeze();
+        if (_pulsePen is not { } pp || !ReferenceEquals(pp.For, _accent))
+        {
+            var pen = new Pen(_accent, 1.7) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            if (_accent.IsFrozen) pen.Freeze();
+            _pulsePen = (_accent, pen);
+        }
+        dc.DrawGeometry(null, _pulsePen.Value.Pen, g);
     }
 
     // ------------------------------------------------------------------ newer friends

@@ -65,6 +65,9 @@ public sealed class FireworksWindow : Window
     private double _t, _nextRocket;
     private const double LaunchFor = 6.5, Total = 9.5;
 
+    /// <summary>The show up now, if any: the midnight one and the Settings preview never run two at once.</summary>
+    public static FireworksWindow? Current { get; private set; }
+
     /// <param name="monitor">The screen to cover, in DIPs.</param>
     /// <param name="from">Where the rockets start (the island), in DIPs.</param>
     public FireworksWindow(Rect monitor, Point from)
@@ -87,7 +90,12 @@ public sealed class FireworksWindow : Window
             Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | 0x20 | Native.WS_EX_TOOLWINDOW | 0x08000000);
         };
         Loaded += (_, _) => CompositionTarget.Rendering += OnFrame;
-        Closed += (_, _) => CompositionTarget.Rendering -= OnFrame;
+        Closed += (_, _) =>
+        {
+            CompositionTarget.Rendering -= OnFrame;
+            if (Current == this) Current = null;
+        };
+        Current = this;
     }
 
     private void Launch()

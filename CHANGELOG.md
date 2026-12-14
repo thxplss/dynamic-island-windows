@@ -2,6 +2,208 @@
 
 All notable changes to Atoll (formerly "Dynamic Island for Windows"). Русская версия каждого пункта — ниже английской.
 
+## 2.5.0 — 2026-12-13
+
+The island moves and looks new — motion on real springs, liquid glass that bends light, little moments — you can choose which player it follows, and everything the beta testers found is fixed.
+
+### New
+- **Motion on real springs.** The island opens, folds and changes size along the same path at 60 or 144 Hz; its corners never overshoot; the content waits for the outline and comes into focus. While nothing moves, nothing is drawn at all.
+- **Liquid glass that bends light.** The island's edge refracts the desktop like a slab of glass, colours split a little when it moves fast, and the edge facing the cursor catches its light. Sliders in Settings → Appearance: edge depth, lens strength, rainbow edge, frost.
+- **Moments.** At start the island comes out of a point; a second live activity is pulled out as a bubble that tears off (click it to swap the two); a notification falls on the island as a drop; countdown digits turn over like a drum.
+- **Choose the player.** On the Music tab, click the player's name under the song: every player that reports to Windows is listed, the playing ones marked. Pick one and the island follows it even while another plays; "Open the player" brings its window up (in a browser, the window with the playing tab).
+- **A motion setting**: Off, Subtle or Expressive. With Windows' animation effects off the island moves as little as it can, with transparency effects off it is solid; on battery the glass gets simpler, and Windows' energy saver turns on light graphics.
+- **Clicks only on the island.** Around its outline clicks go through to whatever is under it.
+- **Snowfall drawn on the graphics card**: smooth at your screen's own rate for a fraction of the old cost. Snow on the island no longer shakes and bends with the outline.
+- **Hidden debug panel** (Ctrl+Alt+Shift+D): the island's frames per second and frame time, Atoll's CPU, graphics card and memory, live; sliders for the island's springs and glass.
+
+### Fixed
+- **Settings are never lost**: if another program held the settings file at start, the island used to start fresh and later save over it. Now it waits, and if it still can't read the file it never writes over it; a failed save is tried again.
+- **Sleep timer "till the end of the track"**: a long pause, another player or a hidden song no longer count as the end; time that passed while the PC slept is skipped.
+- **Music**: an empty timeline from the browser no longer resets the bar; the lyrics no longer jump when a song changes or pauses and follow a seek at once; no blinking icon or pet between songs in YouTube Music.
+- **Alarms, timers, reminders**: the evening offer no longer overwrites an alarm you turned off; two alarms at one minute share one card; a quick timer no longer replaces a running stopwatch or pomodoro; "in 1 year", "in 2 hours 30 minutes" and "tomorrow at 9" are read right.
+- **Calendar**: a long recurring meeting under way is shown; WKST, yearly BYMONTHDAY, EXDATE and a moved meeting's own length follow RFC 5545.
+- **ZIP and the drop zone**: another archive of the same name is never touched; the zone no longer stays busy after an interrupted archive.
+- **Notifications, downloads, the VPN tile, weather**: a single card opens on click; "Download finished" no longer points at an unrelated file; one unreadable desktop folder no longer hides the VPN app; a late answer for the previous city is never shown under the new one.
+- **Lighter**: at rest Atoll takes about 0.2% of the CPU (2.4.0: about 0.35%), with music playing a third less; opening and folding show 44 frames a second instead of 38 for the same work; the graphics card redraws less.
+
+### Good to know
+- The programs are not signed yet, so Windows may ask before the first start.
+
+### По-русски
+
+**Новое**
+- **Движение на настоящих пружинах.** Остров раскрывается, сворачивается и меняет размер по одной и той же траектории на 60 и на 144 Гц; углы не перелетают; содержимое ждёт контур и проявляется из размытия. Когда ничего не движется, ничего и не рисуется.
+- **Жидкое стекло, которое преломляет свет.** Край острова преломляет рабочий стол, как толстое стекло, на быстром движении цвета чуть расходятся, а край со стороны курсора ловит блик. Ползунки в «Настройки → Внешний вид»: глубина края, сила линзы, радужный край, матовость.
+- **Моменты.** При запуске остров появляется из точки; вторая живая активность вытягивается пузырём и отрывается (клик по нему меняет их местами); уведомление падает на остров каплей; цифры обратного отсчёта переворачиваются барабаном.
+- **Выбор плеера.** На вкладке «Музыка» нажмите на название плеера под песней: там все плееры, о которых знает Windows, играющие отмечены. Выберите — и остров следует за ним, даже если играет другой; «Открыть плеер» выводит его окно (в браузере — окно с играющей вкладкой).
+- **Настройка «Движение»**: «Выкл», «Сдержанно» или «Выразительно». Если в Windows выключены эффекты анимации, остров двигается по минимуму, если эффекты прозрачности — он сплошной; от батареи стекло упрощается, а режим экономии энергии Windows включает облегчённую графику.
+- **Клики только по острову.** Вокруг его контура клики проходят к тому, что под ним.
+- **Снегопад рисует видеокарта**: плавно, с частотой вашего экрана и намного дешевле прежнего. Снег на острове больше не дрожит и лежит по изгибу контура.
+- **Скрытая отладочная панель** (Ctrl+Alt+Shift+D): кадры островка в секунду и время кадра, процессор, видеокарта и память Atoll — вживую; слайдеры пружин и стекла.
+
+**Исправлено**
+- **Настройки больше не теряются**: если при запуске файл настроек держала другая программа, остров начинал с чистого листа и потом записывал поверх. Теперь он ждёт, а если так и не прочитал — не пишет поверх; неудачное сохранение повторяется.
+- **Таймер сна «до конца трека»**: долгая пауза, другой плеер или скрытая песня больше не считаются концом трека; время, прошедшее во сне ПК, пропускается.
+- **Музыка**: пустая шкала от браузера больше не сбрасывает полосу; текст песни не прыгает при смене трека и паузе и сразу догоняет перемотку; между песнями в YouTube Music больше не мигают значок и питомец.
+- **Будильники, таймеры, напоминания**: вечернее предложение не перезаписывает выключенный будильник; два будильника на одну минуту — одна карточка; быстрый таймер не заменяет идущий секундомер или помодоро; «через 1 год», «через 2 часа 30 минут» и «завтра в 9» читаются правильно.
+- **Календарь**: длинная повторяющаяся встреча, которая ещё идёт, показывается; WKST, годовой BYMONTHDAY, EXDATE и своя длительность перенесённой встречи — по RFC 5545.
+- **ZIP и зона перетаскивания**: чужой архив с тем же именем не трогается; зона больше не «занята» после прерванного архива.
+- **Уведомления, загрузки, плитка VPN, погода**: одна карточка открывается по клику; «Загрузка завершена» не указывает на посторонний файл; одна недоступная папка на рабочем столе не прячет VPN-клиент; поздний ответ для прежнего города не показывается под новым.
+- **Легче**: в покое Atoll берёт около 0,2% процессора (2.4.0 — около 0,35%), с музыкой — на треть меньше; раскрытие и сворачивание показывают 44 кадра в секунду вместо 38 за ту же работу; видеокарта перерисовывает меньше.
+
+**Полезно знать**
+- Программа пока без цифровой подписи, поэтому Windows может спросить при первом запуске.
+
+## 2.5.0 beta 3 — 2026-12-12
+
+The last stage of the island's new motion: a way to see what it costs, and numbers against 2.4.0. No other changes from beta 2.
+
+- **Hidden debug panel** (Ctrl+Alt+Shift+D): the island's frames per second, frame time and its own work per frame, Atoll's CPU, graphics card and memory, live; sliders for the island's main springs (response and damping) and its liquid glass, with "Reset" and "Copy values". Closed, it measures and draws nothing.
+- **Measured against 2.4.0** on the same PC: at rest the island draws no frames at all, and Atoll takes about 0.2% of the CPU (2.4.0: about 0.35%); with music playing 9–27% of one core instead of 27–32%; opening and folding cost the same CPU but show 44 frames a second instead of 38. Memory is the same, about 170 MB.
+- **Testers:** if something stutters or heats the PC, open the panel (Ctrl+Alt+Shift+D), do it again and send a screenshot of the "Load" block — with your screen's refresh rate and scale.
+
+### По-русски
+
+- **Скрытая отладочная панель** (Ctrl+Alt+Shift+D): кадры островка в секунду, время кадра и наша работа за кадр, процессор, видеокарта и память Atoll — вживую; слайдеры главных пружин островка (отклик и затухание) и жидкого стекла, кнопки «Сбросить» и «Скопировать значения». Закрытая — ничего не измеряет и не рисует.
+- **Замерено против 2.4.0** на одном и том же ПК: в покое островок не рисует ни одного кадра, а Atoll берёт около 0,2% процессора (2.4.0 — около 0,35%); с играющей музыкой 9–27% одного ядра вместо 27–32%; раскрытие и сворачивание стоят столько же процессора, но показывают 44 кадра в секунду вместо 38. Память та же, около 170 МБ.
+- **Тестерам:** если что-то дёргается или греет ПК — откройте панель (Ctrl+Alt+Shift+D), повторите и пришлите снимок блока «Нагрузка», а также частоту и масштаб своего экрана.
+
+## 2.5.0 beta 2 — 2026-12-12
+
+Fixes for what the beta testers found in beta 1. No new features.
+
+- **Settings are never lost.** If another program (a backup, an antivirus) held the settings file at start, the island used to start fresh and later save over it — alarms and reminders gone. Now it waits for the file, and if it still can't read it, it never writes over it. A save that fails is tried again, and a reminder says so instead of "I'll remind you".
+- **Sleep timer "till the end of the track"**: a long pause, another player or a hidden song no longer count as the end — the PC is not put to sleep or shut down in the middle of a song. A time that passed while the PC slept is skipped on waking.
+- **Music**: an empty timeline from the browser no longer resets the bar to 0:00; the lyrics no longer jump when a song changes or pauses; seeking keeps the bar where you let it go, and the lyrics follow at once.
+- **ZIP**: a second archive of the same name being written is never touched or removed; two empty folders of one name stay two folders.
+- **Drop zone**: no longer stays "busy" forever after an interrupted archive.
+- **Notifications**: a single card opens on click; an interrupted swipe no longer blocks new cards.
+- **Alarms**: the evening offer no longer overwrites an alarm you turned off or adds a hidden fifth one; two alarms at one minute share one card and "Snooze" covers both.
+- **Timers**: a quick timer no longer replaces a running stopwatch or pomodoro without a second press; pomodoro's Do Not Disturb works wherever it was started.
+- **Reminders**: "in 1 year", "in 2 hours 30 minutes" and "pick up 2 orders tomorrow at 9" are read right; deleting one of two equal reminders deletes one.
+- **Calendar**: a long recurring meeting still under way is shown; WKST and yearly BYMONTHDAY rules, EXDATE over RDATE, duplicate dates and a moved meeting's own length follow RFC 5545; changing the calendar address during a refresh no longer leaves the list empty.
+- **Downloads**: "Download finished" no longer points at an unrelated file when a download pauses.
+- **VPN tile**: one unreadable folder on the desktop no longer hides the VPN app.
+- **Weather**: a late answer for the previous city is never shown or saved under the new one; the sun's arc follows the city's time.
+- **Less work for the graphics card** with nothing visible changed: the hidden record ring, the lyrics line, the pet, the pill's clock, the equalizer and an unchanged island outline redraw less often.
+
+### По-русски
+
+- **Настройки больше не теряются.** Если при запуске файл настроек держала другая программа (резервное копирование, антивирус), остров начинал с чистого листа и потом записывал поверх — будильники и напоминания пропадали. Теперь он ждёт файл, а если так и не прочитал — не пишет поверх. Неудачное сохранение повторяется, а напоминание честно говорит об этом вместо «Напомню».
+- **Таймер сна «до конца трека»**: долгая пауза, другой плеер или скрытая песня больше не считаются концом трека — компьютер не уснёт и не выключится посреди песни. Время, прошедшее во сне ПК, после пробуждения пропускается.
+- **Музыка**: пустая шкала от браузера больше не сбрасывает полосу на 0:00; текст песни не прыгает при смене трека и паузе; после перемотки полоса остаётся там, где её отпустили, а текст сразу догоняет.
+- **ZIP**: чужой архив с тем же именем, который ещё пишется, не трогается и не удаляется; две пустые папки с одним именем остаются двумя папками.
+- **Зона перетаскивания** больше не «занята» навсегда после прерванного архива.
+- **Уведомления**: одна карточка открывается по клику; прерванный свайп больше не блокирует новые.
+- **Будильники**: вечернее предложение больше не перезаписывает выключенный вами будильник и не добавляет скрытый пятый; два будильника на одну минуту — одна карточка, и «Отложить» действует на оба.
+- **Таймеры**: быстрый таймер больше не заменяет идущий секундомер или помодоро без второго нажатия; «Не беспокоить» помодоро работает, откуда бы его ни запустили.
+- **Напоминания**: «через 1 год», «через 2 часа 30 минут» и «забрать 2 заказа завтра в 9» читаются правильно; удаление одного из двух одинаковых напоминаний удаляет одно.
+- **Календарь**: длинная повторяющаяся встреча, которая ещё идёт, показывается; правила WKST и годовой BYMONTHDAY, EXDATE поверх RDATE, повторяющиеся даты и своя длительность перенесённой встречи — по RFC 5545; смена адреса календаря во время обновления больше не оставляет список пустым.
+- **Загрузки**: «Загрузка завершена» больше не указывает на посторонний файл, когда загрузка на паузе.
+- **Плитка VPN**: одна недоступная папка на рабочем столе больше не прячет VPN-клиент.
+- **Погода**: поздний ответ для прежнего города не показывается и не сохраняется под новым; солнце на дуге идёт по времени города.
+- **Меньше работы видеокарте** без видимых изменений: скрытое кольцо пластинки, строка текста песни, питомец, часы на пилюле, эквалайзер и неизменный контур острова перерисовываются реже.
+
+## 2.5.0 beta 1 — 2026-12-11
+
+A test version for beta testers: the island moves and looks new. Something may still be rough — please say what you notice.
+
+- **Motion on real springs.** The island opens, folds and changes size along the same path at 60 or 144 Hz; its corners never overshoot; the content waits for the outline and comes into focus. While nothing moves, nothing is drawn at all.
+- **Clicks only on the island.** Around its outline clicks go through to whatever is under it.
+- **Liquid glass that bends light.** The island's edge refracts the desktop like a slab of glass, colours split a little when it moves fast, and the edge facing the cursor catches its light. New sliders in Settings → Appearance: edge depth, lens strength, rainbow edge, frost.
+- **Snowfall drawn on the graphics card**: smooth at your screen's own rate for a fraction of the old cost. Snow on the island no longer shakes and bends with the outline.
+- **Moments.** At start the island comes out of a point; a second live activity is pulled out as a bubble that tears off (click it to swap the two); a notification falls on the island as a drop; countdown digits turn over like a drum.
+- **A motion setting**: Off, Subtle or Expressive. With Windows' animation effects off the island moves as little as it can, with transparency effects off it is solid; on battery the glass gets simpler, and Windows' energy saver turns on light graphics.
+- **Fixes**: no blinking icon or pet between songs in YouTube Music, and the cover stays in the bubble; FPS and other fast numbers no longer roll; text on the glass has no coloured edges; nothing is left behind in memory after notifications.
+
+### По-русски
+
+- **Движение на настоящих пружинах.** Остров раскрывается, сворачивается и меняет размер по одной и той же траектории на 60 и на 144 Гц; углы не перелетают; содержимое ждёт контур и проявляется из размытия. Когда ничего не движется, ничего и не рисуется.
+- **Клики только по острову.** Вокруг его контура клики проходят к тому, что под ним.
+- **Жидкое стекло, которое преломляет свет.** Край острова преломляет рабочий стол, как толстое стекло, на быстром движении цвета чуть расходятся, а край со стороны курсора ловит блик. Новые ползунки в «Настройки → Внешний вид»: глубина края, сила линзы, радужный край, матовость.
+- **Снегопад рисует видеокарта**: плавно, с частотой вашего экрана и намного дешевле прежнего. Снег на острове больше не дрожит и лежит по изгибу контура.
+- **Моменты.** При запуске остров появляется из точки; вторая живая активность вытягивается пузырём и отрывается (клик по нему меняет их местами); уведомление падает на остров каплей; цифры обратного отсчёта переворачиваются барабаном.
+- **Настройка «Движение»**: «Выкл», «Сдержанно» или «Выразительно». Если в Windows выключены эффекты анимации, остров двигается по минимуму, если эффекты прозрачности — он сплошной; от батареи стекло упрощается, а режим экономии энергии Windows включает облегчённую графику.
+- **Исправления**: между песнями в YouTube Music больше не мигают значок и питомец, а обложка остаётся в пузыре; FPS и другие быстрые числа больше не крутятся барабаном; у текста на стекле нет цветных краёв; после уведомлений в памяти ничего не остаётся.
+
+## 2.4.0 — 2026-12-08
+
+The Atelier — change any part of the island right on it — and everyday helpers: the layout fixed as you type, morning and evening cards, speakers or headphones in one click, a sleep timer.
+
+### New
+- **The Atelier**: Alt+click any part of the island (or the island's menu → Atelier…, or Settings → Appearance), and a panel beside it changes that part as you watch:
+  - **clock**: any installed font (with search), size, weight, colour, what it shows, 12-hour, seconds, a pattern of your own, a blinking colon, digits that roll in;
+  - **cover**: square, rounded, circle or a record that spins while music plays; its size; the accent can take the cover's colour;
+  - **pill**: roundness, size, width, outline thickness and colour;
+  - **character** (its size and which one) and **the right side** (weather, battery or nothing);
+  - **tabs**: each tab's icon, colour and name; icons always or on hover;
+  - **tiles**: corner radius and border.
+
+  Ctrl+Z undoes, Reset restores the chosen part, Esc or Done closes. Hold Alt over the island and the part under the cursor is outlined.
+- **Outfits**: the island's whole look saved under a name in the Atelier, put on from the island's menu → Outfit, or by itself while a chosen program is in front or at chosen hours.
+- **Live values in the pill**: a line of your own with {weather}, {cpu}, {meeting}, {song} and more; an empty value takes its separator with it.
+- **The layout fixed as you type**: a word typed in the wrong layout ("ghbdtn", "руддщ") is retyped after the space and the layout switches, by Windows' own dictionaries. A click on the note or Pause puts it back, and that word is never fixed again. Programs and words to leave alone: Settings → Actions → Keyboard layout.
+- **Morning and evening cards** (Settings → Notifications): when you first sit down in the morning, the weather, what to take along and the day's first meeting; the evening before an early meeting with no alarm, an offer to set one an hour before it.
+- **Speakers or headphones in one click**: the Sound output button in the Control center (or a gesture) switches to the next output; the island's menu lists them all.
+- **Sleep timer** (the island's menu → Sleep timer): 15–90 minutes or till the end of the track, then pause, sleep or shut down. It counts down in the pill and a minute before asks whether to give ten more; if the PC slept past it, nothing is done on waking.
+- **Notice rules** (Settings → Notifications): for a program or a sender — its own flash colour, no text, longer on the screen, or not shown at all. Important words keep a notice longer, with a sound, even in Do Not Disturb.
+- **A message lights the island's edge** in its app's colour: Telegram blue, Discord purple.
+- **Settings search** across every tab; the tile found lights up at the top.
+- **Gestures** (Settings → Behavior → Gestures): what the wheel, a double click and the middle button do on the island.
+- **Pin open**: a pin in the open island's header and menu keeps it open.
+- **Quieter nights** (Settings → Appearance): from 23:00 to 7:00 the folded island dims and its chimes are softer.
+- **Long song names drift** instead of ending in "…".
+- **Tiles reorder** by Ctrl+drag right on the island.
+- **System**: a short GPU name, CPU and GPU temperatures and fan speeds.
+- **Music**: the visualiser bars follow the beat, the lyrics line keeps up with the singing, a liked track keeps its link and plays on a click.
+- **Antigravity**: its hooks reach the island like Claude's and Codex's.
+
+### Fixed
+- On narrow pages the tab icons in the open island's header ran under the character and the menu button, and the last tab could not be reached.
+- Snowfall, the garland's glow and the flakes on the island are drawn by Windows Composition and load the PC less.
+
+### Good to know
+- The layout fix is on from the start. It needs two layouts with different letters and their dictionaries (Windows Settings → Time & language → add the language), and doesn't work in terminals, remote desktops, password fields or windows run as administrator; while a game or another full-screen program is in front it rests.
+- The programs are not signed yet, so Windows may ask before the first start.
+
+### По-русски
+
+**Новое**
+- **Ателье**: Alt+клик по любой части острова (или меню острова → «Ателье…», или Настройки → Внешний вид) — рядом открывается панель, и часть меняется прямо на глазах:
+  - **часы**: любой установленный шрифт (с поиском), размер, насыщенность, цвет, что показывать, 12-часовой формат, секунды, свой шаблон, мигающее двоеточие, цифры, которые прокручиваются при смене;
+  - **обложка**: квадрат, скруглённая, круг или пластинка, которая крутится под музыку; размер; акцент может брать цвет обложки;
+  - **пилюля**: скругление, размер, ширина, толщина и цвет обводки;
+  - **персонаж** (размер и какой именно) и **правая сторона** (погода, батарея или ничего);
+  - **вкладки**: иконка, цвет и название каждой; иконки всегда или при наведении;
+  - **плитки**: скругление и рамка.
+
+  Ctrl+Z отменяет, «Сбросить» возвращает выбранную часть, Esc или «Готово» закрывают. Держите Alt над островом — обведётся часть под курсором.
+- **Образы**: весь вид острова под своим именем (сохраняется в Ателье); надевается из меню острова → «Образ» или сам — пока впереди выбранная программа или в выбранные часы.
+- **Живые значения в пилюле**: своя строка с {weather}, {cpu}, {meeting}, {song} и другими; пустое значение убирает и свой разделитель.
+- **Раскладка исправляется на ходу**: слово, набранное не в той раскладке («ghbdtn», «руддщ»), после пробела перепечатывается, и раскладка переключается — по словарям самой Windows. Клик по подсказке или Pause возвращает как было, и это слово больше не исправляется. Программы и слова-исключения — Настройки → Действия → Раскладка.
+- **Утренняя и вечерняя карточки** (Настройки → Уведомления): утром, когда впервые садитесь за ПК, — погода, что взять с собой и первая встреча дня; вечером перед ранней встречей без будильника — предложение поставить его за час до неё.
+- **Колонки или наушники в один клик**: кнопка «Вывод звука» в пункте управления (или жест) переключает на следующее устройство; в меню острова — все устройства списком.
+- **Таймер сна** (меню острова → «Таймер сна»): 15–90 минут или до конца трека, потом пауза, сон или выключение. Отсчёт идёт в пилюле, за минуту остров спросит, не добавить ли десять минут; если ПК проспал этот момент, после пробуждения ничего не произойдёт.
+- **Правила уведомлений** (Настройки → Уведомления): для программы или отправителя — свой цвет вспышки, без текста, дольше на экране или не показывать вовсе. Сообщение с важными словами видно дольше, звучит и приходит даже в режиме «Не беспокоить».
+- **Сообщение подсвечивает край острова** цветом приложения: Telegram — голубым, Discord — фиолетовым.
+- **Поиск по настройкам** на всех вкладках; найденная плитка подсвечивается наверху.
+- **Жесты** (Настройки → Поведение → Жесты): что делают колёсико, двойной клик и средняя кнопка мыши.
+- **Закрепить открытым**: булавка в заголовке и меню открытого острова не даёт ему свернуться.
+- **Ночью тише** (Настройки → Внешний вид): с 23:00 до 7:00 свёрнутый остров приглушён, звуки негромкие.
+- **Длинные названия песен** плывут бегущей строкой, а не обрываются на «…».
+- **Плитки** переставляются Ctrl+перетаскиванием прямо на острове.
+- **Система**: короткое название видеокарты, температуры и вентиляторы процессора и видеокарты.
+- **Музыка**: полоски визуализатора идут в такт, строка текста успевает за пением, понравившийся трек хранит ссылку и включается по клику.
+- **Antigravity**: его хуки приходят в остров, как у Claude и Codex.
+
+**Исправлено**
+- На узких страницах иконки вкладок в заголовке открытого острова уезжали под персонажа и кнопку меню, и до последней вкладки было не дотянуться.
+- Снегопад, свечение гирлянды и снежинки на острове рисует Windows Composition — компьютер нагружается меньше.
+
+**Полезно знать**
+- Исправление раскладки включено сразу. Нужны две раскладки с разными буквами и словари к ним (Параметры Windows → Время и язык → добавить язык); не работает в терминалах, удалённом рабочем столе, полях пароля и окнах администратора, а пока впереди игра или другая полноэкранная программа — отдыхает.
+- Программа пока без цифровой подписи, поэтому Windows может спросить при первом запуске.
+
 ## 2.3.0 — 2026-12-01
 
 The New Year update and widgets of every size, with everything the beta testers found in three betas.

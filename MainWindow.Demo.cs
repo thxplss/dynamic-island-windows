@@ -268,6 +268,7 @@ public partial class MainWindow
         // freeze the morph at its final size so nothing is cut off
         _w.Snap(_w.Target);
         _h.Snap(_h.Target);
+        _r.Snap(RestRadius(Vertical ? _w.Target : _h.Target));
         _y.Snap(0);
         Island.Width = _w.Value;
         Island.Height = _h.Value;

@@ -105,6 +105,23 @@ public class CalendarTests
     }
 
     [Fact]
+    public void Yearly_by_weekday_alone_spans_the_whole_year()
+    {
+        // every Monday, not only January's
+        var got = Read(Ics("UID:ym\nSUMMARY:x\nDTSTART:20260105T090000\nRRULE:FREQ=YEARLY;BYDAY=MO"), new DateTime(2026, 6, 1), new DateTime(2026, 6, 30, 23, 0, 0));
+        Assert.Equal([new DateTime(2026, 6, 1, 9, 0, 0), new DateTime(2026, 6, 8, 9, 0, 0), new DateTime(2026, 6, 15, 9, 0, 0), new DateTime(2026, 6, 22, 9, 0, 0), new DateTime(2026, 6, 29, 9, 0, 0)],
+                     got.Select(e => e.Start));
+        // the year's 20th Monday, and BYSETPOS counted over the year
+        got = Read(Ics("UID:y20\nSUMMARY:x\nDTSTART:20260518T090000\nRRULE:FREQ=YEARLY;BYDAY=20MO;COUNT=2"), new DateTime(2026, 1, 1), new DateTime(2027, 12, 31));
+        Assert.Equal([new DateTime(2026, 5, 18), new DateTime(2027, 5, 17)], got.Select(e => e.Start.Date));
+        got = Read(Ics("UID:yp\nSUMMARY:x\nDTSTART:20260309T090000\nRRULE:FREQ=YEARLY;BYDAY=MO;BYSETPOS=10;COUNT=2"), new DateTime(2026, 1, 1), new DateTime(2027, 12, 31));
+        Assert.Equal([new DateTime(2026, 3, 9), new DateTime(2027, 3, 8)], got.Select(e => e.Start.Date));
+        // with BYMONTH it stays in that month: the fourth Thursday of November
+        got = Read(Ics("UID:tg\nSUMMARY:x\nDTSTART:20261126T120000\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=2"), new DateTime(2026, 1, 1), new DateTime(2027, 12, 31));
+        Assert.Equal([new DateTime(2026, 11, 26), new DateTime(2027, 11, 25)], got.Select(e => e.Start.Date));
+    }
+
+    [Fact]
     public void A_repeat_keeps_its_own_zones_time_across_a_change_of_the_clocks()   // C08
     {
         var ics = Ics("UID:berlin\nSUMMARY:x\nDTSTART;TZID=Europe/Berlin:20260322T090000\nRRULE:FREQ=WEEKLY;COUNT=2");
@@ -181,6 +198,51 @@ public class CalendarTests
         Assert.NotEmpty(got);
     }
 
+    // ------------------------------------------------------------------ the 2.5.0 beta audit (AT-12…AT-15)
+
+    private static DateTime[] Starts(string ics, DateTime from, DateTime to) => Read(ics, from, to).Select(e => e.Start).ToArray();
+
+    [Fact]
+    public void A_long_meeting_still_on_is_kept()   // AT-12
+    {
+        var got = Starts(Ics("UID:l\nSUMMARY:x\nDTSTART:20261201T100000\nDTEND:20261216T100000\nRRULE:FREQ=MONTHLY;COUNT=2"),
+            new DateTime(2026, 12, 11, 18, 0, 0), new DateTime(2027, 1, 21, 18, 0, 0));
+        Assert.Equal([new DateTime(2026, 12, 1, 10, 0, 0), new DateTime(2027, 1, 1, 10, 0, 0)], got);
+    }
+
+    [Fact]
+    public void Every_other_week_counts_weeks_from_wkst()   // AT-13
+    {
+        var got = Starts(Ics("UID:w\nSUMMARY:x\nDTSTART:20261212T200000\nRRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=SA,SU;WKST=SU;COUNT=4"),
+            new DateTime(2026, 12, 1), new DateTime(2027, 2, 1));
+        Assert.Equal([new DateTime(2026, 12, 12, 20, 0, 0), new DateTime(2026, 12, 20, 20, 0, 0), new DateTime(2026, 12, 26, 20, 0, 0), new DateTime(2027, 1, 3, 20, 0, 0)], got);
+    }
+
+    [Fact]
+    public void Yearly_by_month_day_is_every_month()   // AT-13
+    {
+        var got = Starts(Ics("UID:y\nSUMMARY:x\nDTSTART:20261212T200000\nRRULE:FREQ=YEARLY;BYMONTHDAY=12;COUNT=4"),
+            new DateTime(2026, 12, 1), new DateTime(2027, 12, 31));
+        Assert.Equal([new DateTime(2026, 12, 12, 20, 0, 0), new DateTime(2027, 1, 12, 20, 0, 0), new DateTime(2027, 2, 12, 20, 0, 0), new DateTime(2027, 3, 12, 20, 0, 0)], got);
+    }
+
+    [Fact]
+    public void Exdate_wins_and_a_date_counts_once()   // AT-14
+    {
+        var from = new DateTime(2026, 12, 1); var to = new DateTime(2026, 12, 31);
+        Assert.Equal([new DateTime(2026, 12, 14, 20, 0, 0)], Starts(Ics("UID:e\nSUMMARY:x\nDTSTART:20261212T200000\nRDATE:20261214T200000\nEXDATE:20261212T200000"), from, to));
+        Assert.Equal(3, Starts(Ics("UID:d\nSUMMARY:x\nDTSTART:20261212T200000\nRRULE:FREQ=DAILY;COUNT=3\nRDATE:20261213T200000"), from, to).Length);
+    }
+
+    [Fact]
+    public void A_moved_meeting_keeps_its_own_duration()   // AT-15
+    {
+        var got = Read(Ics("UID:m\nSUMMARY:x\nDTSTART:20261212T200000\nDURATION:PT1H\nRRULE:FREQ=DAILY;COUNT=2",
+                           "UID:m\nSUMMARY:x\nRECURRENCE-ID:20261213T200000\nDTSTART:20261213T210000\nDURATION:PT2H"), new DateTime(2026, 12, 1), new DateTime(2026, 12, 31));
+        Assert.Equal(2, got.Count);
+        Assert.Equal(new DateTime(2026, 12, 13, 23, 0, 0), got[1].End);
+    }
+
     // ------------------------------------------------------------------ "when" for reminders
 
     private static readonly DateTime Now = new(2026, 12, 1, 15, 0, 0);   // a Tuesday
@@ -204,11 +266,17 @@ public class CalendarTests
     [InlineData("14:00", 2026, 12, 2, 14, 0)]                // no day said: the next 14:00
     [InlineData("18:30", 2026, 12, 1, 18, 30)]
     [InlineData("послезавтра 8:00", 2026, 12, 3, 8, 0)]
+    [InlineData("через 1 год", 2027, 12, 1, 15, 0)]           // AT-10: was in an hour
+    [InlineData("через 5 лет", 2031, 12, 1, 15, 0)]
+    [InlineData("через 2 години", 2026, 12, 1, 17, 0)]        // Ukrainian hours stay hours
+    [InlineData("через 2 часа 30 минут", 2026, 12, 1, 17, 30)] // AT-10: the minutes were dropped
+    [InlineData("in 1 hour and 15 min", 2026, 12, 1, 16, 15)]
+    [InlineData("забрать 2 заказа завтра в 9", 2026, 12, 2, 9, 0)]   // AT-10: was 02:00
     public void Reads_when(string text, int y, int mo, int d, int h, int mi) =>
         Assert.Equal(new DateTime(y, mo, d, h, mi, 0), CalendarService.ParseWhen(text, Now));
 
     [Theory]
-    [InlineData("через 5 лет")]   // a unit it doesn't know: not an hour of the day
+    [InlineData("через 5 попугаев")]   // a unit it doesn't know: not an hour of the day
     [InlineData("когда-нибудь")]
     [InlineData("31.02")]
     public void Doesnt_guess(string text) => Assert.Null(CalendarService.ParseWhen(text, Now));

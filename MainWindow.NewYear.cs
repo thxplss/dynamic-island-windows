@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using DynamicIsland.Services;
 
@@ -54,18 +54,28 @@ public partial class MainWindow
     // snowfall a slower PC "froze")
     private readonly System.Windows.Threading.DispatcherTimer _snowTimer = new(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(33) };
     private DateTime _snowLast;
-    private Views.SnowfallWindow? _snowfall;
+    private Views.ISnowfall? _snowfall;
+    private bool _snowWasOn;
 
     /// <summary>Snow settles on the island (its own switch).</summary>
     private bool SnowOn => _newYearOn && _settings.NewYearSnow;
     /// <summary>Snow falls on the desktop (its own switch; light graphics: none).</summary>
     private bool SnowfallOn => _newYearOn && _settings.NewYearSnowfall && !Lite;
 
+    /// <summary>
+    /// A few flakes of the island's own fall onto it while the snowfall is off (or can't reach it), and only with the
+    /// desktop round it: snow is the desktop's, so none over a program in front or a window right above the island
+    /// (till 2.4.0 they fell over any window). What lies on the island stays on it, like the garland.
+    /// </summary>
+    private bool OwnFlakes => SnowOn && !SnowfallReaches && _desktopSeen && _desktopAround;
+
     private void ApplySnow()
     {
-        // without the snowfall (or while it can't reach the island), a few flakes of the island's own fall onto it
-        SnowLayer.Snow = SnowOn && !SnowfallReaches;
-        if (!SnowOn) SnowLayer.Clear();
+        SnowLayer.Snow = OwnFlakes;
+        // the flakes on the card go too: with the frost off the timer stops below, and they hung where they were (2.4.0)
+        if (!SnowOn) { SnowLayer.Clear(); HideIslandFlakes(); }
+        else if (!_snowWasOn) SnowLayer.Seed(0.6);
+        _snowWasOn = SnowOn;
         SnowLayer.Visibility = _newYearOn && (_settings.NewYearSnow || _settings.NewYearFrost) ? Visibility.Visible : Visibility.Collapsed;
         if (!SnowfallOn) CloseSnowfall();
         else if (_snowfall != null) _snowfall.Density = _settings.NewYearSnowfallLight ? 0.5 : 1;
@@ -93,14 +103,16 @@ public partial class MainWindow
         bool seen = !_hidden && !_fullscreenHidden && !_fullscreenFront && !_gameMode && IsVisible && _hwnd != IntPtr.Zero;
         if (++_snowLook % 15 == 0 || _snowLook == 1) LookAtDesktop();
         if (SnowfallOn && seen && _desktopSeen) ShowSnowfall(); else _snowfall?.Hide();
-        // "Snow settles on the island" works by itself: when the snowfall is off, hidden behind a maximized window or a
-        // window is above the island, the island's own flakes fall (it used to wait for the snowfall's)
-        SnowLayer.Snow = SnowOn && !SnowfallReaches;
+        // "Snow settles on the island" works by itself (it used to wait for the snowfall's): with the snowfall off, the
+        // island's own flakes — over the desktop only; a program comes round the island, and those in the air melt
+        SnowLayer.Snow = OwnFlakes;
+        SnowLayer.FadeFalling = !(_desktopSeen && _desktopAround);
         _snowTimer.Interval = TimeSpan.FromMilliseconds(_snowfall is { IsVisible: true } fall0 ? fall0.FrameMs : 66);
-        if (!seen) return;
+        if (!seen) { ShowIslandFlakes(false); return; }
         ShapeSnow();
         SnowLayer.Warmed = Island.IsMouseOver;
         SnowLayer.Step(dt);
+        SnowLayer.FlakesElsewhere = ShowIslandFlakes(true);
         if (_snowfall is { IsVisible: true } fall)
         {
             // while the island opens, folds or is dragged, every other frame: they draw on one thread, the island first
@@ -118,7 +130,10 @@ public partial class MainWindow
     /// <summary>The snowfall is up and flakes can reach the island (the desktop, not a window, right above it).</summary>
     private bool SnowfallReaches => _snowfall is { IsVisible: true } && _snowOverDesktop;
 
-    /// <summary>Tells the drift the island's shape: its top corners, where it is on the screen, whether it has a top at all.</summary>
+    /// <summary>
+    /// Tells the drift the island's shape: its top corners, where it stays put as it changes size, whether it has a
+    /// top at all. (The outline itself, every frame it changes: UpdateShape.)
+    /// </summary>
     private void ShapeSnow()
     {
         double w = Island.Width, h = Island.Height;
@@ -128,8 +143,8 @@ public partial class MainWindow
         SnowLayer.CornerRight = _edge == Edge.Right ? 0 : r;
         SnowLayer.Docked = TopNotch || (_inBar && _edge == Edge.Top);
         SnowLayer.FrostShape = _mode is Mode.Compact or Mode.Toast && !Vertical;
-        try { SnowLayer.ScreenLeft = Island.PointToScreen(new Point(0, 0)).X / Dpi / UiScale; }
-        catch (InvalidOperationException) { }
+        // it grows from its middle (the window keeps it centred), or on a side of the screen from that side (PlaceFor)
+        SnowLayer.GrowsFrom = _inBar ? 0.5 : _edge switch { Edge.Left => 0, Edge.Right => 1, _ => 0.5 };
     }
 
     /// <summary>The island's box on the screen (DIP).</summary>
@@ -155,7 +170,10 @@ public partial class MainWindow
         var monitor = new Rect(b.X / k, b.Y / k, b.Width / k, b.Height / k);
         if (_snowfall == null)
         {
-            _snowfall = new Views.SnowfallWindow(monitor) { HideFromCapture = HideFromCapture, Density = _settings.NewYearSnowfallLight ? 0.5 : 1 };
+            // drawn with Direct3D on a thread of its own (nothing for WPF to do); by WPF where that can't be had
+            _snowfall = (Views.ISnowfall?)Views.Direct3DSnowfall.TryCreate(monitor, Dpi) ?? new Views.SnowfallWindow(monitor);
+            _snowfall.HideFromCapture = HideFromCapture;
+            _snowfall.Density = _settings.NewYearSnowfallLight ? 0.5 : 1;
             // a flake lands on the island only when snow settles there and the desktop (not a window) is above it
             _snowfall.Land = (p, size) =>
             {
@@ -175,11 +193,20 @@ public partial class MainWindow
     private static bool SameRect(Rect a, Rect b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y) + Math.Abs(a.Width - b.Width) + Math.Abs(a.Height - b.Height) < 1;
 
     private int _snowLook;
-    private bool _desktopSeen = true, _snowOverDesktop = true;
+    private bool _desktopSeen = true, _snowOverDesktop = true, _desktopAround = true;
+#if DEBUG
+    /// <summary>
+    /// Tests: every window counts as the desktop (they run while the PC is in use, whatever is open), but these of
+    /// the test's own, that stand for a program's.
+    /// </summary>
+    private bool _desktopForTests;
+    private readonly HashSet<IntPtr> _programsForTests = [];
+#endif
 
     /// <summary>
     /// Twice a second: can the desktop be seen at all (a maximized program in front hides it: no snowfall then, nothing
-    /// to draw), and is it the desktop right above the island (else no snow reaches the island: a window is in the way)?
+    /// to draw), is it the desktop right above the island (else no snow reaches the island: a window is in the way),
+    /// and all round it, where the island's own flakes fall (a program there: they would fall over it)?
     /// The snowfall is put back just above the wallpaper in case "show the desktop" or a new window moved it.
     /// </summary>
     private void LookAtDesktop()
@@ -189,14 +216,25 @@ public partial class MainWindow
         {
             if (w == IntPtr.Zero) return true;
             if (Native.RootWindow(w) is var root && root != IntPtr.Zero) w = root;
+#if DEBUG
+            if (_desktopForTests) return !_programsForTests.Contains(w);
+#endif
             return Native.ClassName(w) is "Progman" or "WorkerW" or "Shell_TrayWnd" || w == _hwnd || OwnsWindow(w) || (_snowfall != null && w == _snowfall.Handle);
         }
-        _desktopSeen = desk(fg) || !(Native.IsZoomed(fg) || Native.IsFullscreenAppActive(_hwnd));
+        _desktopSeen = desk(fg) || !(Native.IsZoomed(fg) || (_testFullscreen ?? Native.IsFullscreenAppActive(_hwnd)));
         var box = IslandOnScreen();
         if (!box.IsEmpty)
         {
-            double k = Dpi, y = (box.Top - 6) * k;
-            _snowOverDesktop = Enumerable.Range(1, 3).All(i => desk(Native.WindowFromPoint(new Native.POINT { X = (int)((box.Left + box.Width * i / 4) * k), Y = (int)y })));
+            double k = Dpi;
+            var scr = System.Windows.Forms.Screen.FromHandle(_hwnd).Bounds;
+            // off the screen nothing is seen: no program there either
+            bool at(double x, double y) => !scr.Contains((int)(x * k), (int)(y * k)) || desk(Native.WindowFromPoint(new Native.POINT { X = (int)(x * k), Y = (int)(y * k) }));
+            _snowOverDesktop = Enumerable.Range(1, 3).All(i => at(box.Left + box.Width * i / 4, box.Top - 6));
+            // the island's own flakes fall in SnowLayer: 70 DIP to each side of the island and down to 120 below it
+            double[] xs = [box.Left - 35, box.Left + box.Width / 4, box.Left + box.Width / 2, box.Right - box.Width / 4, box.Right + 35];
+            _desktopAround = _snowOverDesktop && at(xs[0], box.Top - 6) && at(xs[4], box.Top - 6)
+                && at(xs[0], box.Top + box.Height / 2) && at(xs[4], box.Top + box.Height / 2)
+                && xs.All(x => at(x, box.Bottom + 30) && at(x, box.Bottom + 100));
         }
         if (_snowfall is { IsVisible: true } fall) fall.KeepOnDesktop();
     }
@@ -258,20 +296,17 @@ public partial class MainWindow
     /// <summary>Fireworks from the island over its whole screen (also the preview button in Settings).</summary>
     private void ShowFireworks()
     {
+        if (Views.FireworksWindow.Current != null) return;   // the preview at 23:59:58 is still on at midnight: one show, not two
         try
         {
             var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
             var c = Island.PointToScreen(new Point(Island.ActualWidth / 2, Island.ActualHeight));
             var b = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)c.X, (int)c.Y)).Bounds;
             var monitor = new Rect(b.X / dpi.DpiScaleX, b.Y / dpi.DpiScaleY, b.Width / dpi.DpiScaleX, b.Height / dpi.DpiScaleY);
-            _fireworks = new Views.FireworksWindow(monitor, new Point(c.X / dpi.DpiScaleX, c.Y / dpi.DpiScaleY));
-            _fireworks.Closed += (_, _) => _fireworks = null;
-            _fireworks.Show();
+            new Views.FireworksWindow(monitor, new Point(c.X / dpi.DpiScaleX, c.Y / dpi.DpiScaleY)).Show();
         }
         catch (Exception e) { Log.Write("fireworks: " + e.Message); }
     }
-
-    private Views.FireworksWindow? _fireworks;
 
     /// <summary>The island opened: bells, in December, if asked for.</summary>
     private void NewYearOpened()
@@ -328,7 +363,7 @@ public partial class MainWindow
             SettingsChoice(label, group, options, get, v => { set(v); Changed(); });
 
         var preview = new Button { Style = (Style)FindResource("GhostPill"), Content = L.T("Показать салют"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 4, 0, 0) };
-        preview.Click += (_, _) => { if (_fireworks == null) ShowFireworks(); };
+        preview.Click += (_, _) => ShowFireworks();
         var bells = new Button { Style = (Style)FindResource("GhostPill"), Content = L.T("Послушать"), Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 4, 0, 0) };
         bells.Click += (_, _) => Jingle.Play(0.3f);
 
@@ -496,9 +531,9 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Test (--run snowfalltest dir, with --cover): the snowfall, usual and light, over our own calm picture against
-    /// none: what it costs (Atoll's and DWM's processor and graphics card), that the snow shows and the picture shows
-    /// through it (not black), and that clicks pass through it.
+    /// Test (--run snowfalltest dir, with --cover): the snowfall drawn by WPF and by Windows' composition (usual and
+    /// light) over our own calm picture, against none: what it costs (Atoll's and DWM's processor and graphics card),
+    /// that the snow shows and the picture shows through it (not black), and that clicks pass through it.
     /// </summary>
     private async Task RunSnowfallTestAsync(string dir)
     {
@@ -510,9 +545,10 @@ public partial class MainWindow
         var scr = System.Windows.Forms.Screen.FromHandle(_hwnd).Bounds;
         double k = Dpi;
         var backColor = System.Windows.Media.Color.FromRgb(0x2B, 0x4A, 0x6F);
+        // layered: on 10.12 a plain WPF window was not in pictures of the screen at all (the old build's neither)
         var backdrop = new Window
         {
-            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false,
+            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false, AllowsTransparency = true,
             Left = scr.Left / k + 120, Top = scr.Top / k + 140, Width = 900, Height = 480, Background = new System.Windows.Media.SolidColorBrush(backColor),
         };
         backdrop.Show();
@@ -521,13 +557,14 @@ public partial class MainWindow
         var dwm = System.Diagnostics.Process.GetProcessesByName("dwm").FirstOrDefault();
         double DwmMs() { try { dwm?.Refresh(); return dwm?.TotalProcessorTime.TotalMilliseconds ?? double.NaN; } catch { return double.NaN; } }
         int fails = 0;
-        var variants = new (string Name, bool Layered, int Ms, double Density, double Height)[]
+        var variants = new (string Name, string Kind, int Ms, double Density, double Height)[]
         {
-            ("none (the island alone)", true, 0, 0, 0), ("snowfall", true, -1, 1, 1), ("light snowfall", true, -1, 0.5, 1),
-            ("none again", true, 0, 0, 0), ("snowfall again", true, -1, 1, 1),
+            ("none (the island alone)", "", 0, 0, 0), ("WPF snowfall", "wpf", -1, 1, 1),
+            ("Direct3D snowfall", "direct3d", -1, 1, 1), ("Direct3D light snowfall", "direct3d", -1, 0.5, 1), ("none again", "", 0, 0, 0),
+            ("WPF snowfall again", "wpf", -1, 1, 1), ("Direct3D snowfall again", "direct3d", -1, 1, 1),
         };
         int dwmPid = dwm?.Id ?? 0;
-        foreach (var (name, layered, msWanted, density, height) in variants)
+        foreach (var (name, kind, msWanted, density, height) in variants)
         {
             int ms = msWanted;
             if (ms == 0)
@@ -540,7 +577,11 @@ public partial class MainWindow
                 Log.Write($"snowfalltest: {name}: Atoll {(me.TotalProcessorTime.TotalMilliseconds - b0) / bw * 100:0.0}% of one core, GPU {bg.Result:0.0}%; DWM {(DwmMs() - db0) / bw * 100:0.0}% of one core, GPU {bgd.Result:0.0}%");
                 continue;
             }
-            var w = new Views.SnowfallWindow(new Rect(monitor.X, monitor.Y, monitor.Width, monitor.Height * height)) { Density = density };
+            var area = new Rect(monitor.X, monitor.Y, monitor.Width, monitor.Height * height);
+            Views.ISnowfall? made = kind == "wpf" ? new Views.SnowfallWindow(area) : Views.Direct3DSnowfall.TryCreate(area, k);
+            if (made == null) { fails++; Log.Write($"snowfalltest: {name}: could not be made -> FAIL"); continue; }
+            var w = made;
+            w.Density = density;
             w.Show();
             if (msWanted < 0) ms = w.FrameMs;
             Native.KeepTopmost(w.Handle);
@@ -549,10 +590,24 @@ public partial class MainWindow
             tick.Tick += (_, _) => { var n = DateTime.UtcNow; w.Step(Math.Min(0.1, (n - last).TotalSeconds)); last = n; };
             tick.Start();
             await Task.Delay(2500);
+            long frames0 = (w as Views.Direct3DSnowfall)?.TestFrames ?? 0;
+            double busy0 = (w as Views.Direct3DSnowfall)?.TestBusyMs ?? 0, thread0 = DrawingThreadMs();
             me.Refresh(); var c0 = me.TotalProcessorTime.TotalMilliseconds; double d0 = DwmMs(); var t0 = DateTime.UtcNow;
             var g1 = Services.SystemStats.GpuOf(Environment.ProcessId, 8000); var g2 = Services.SystemStats.GpuOf(dwmPid, 8000);
             await Task.WhenAll(g1, g2);
             me.Refresh(); double wall = (DateTime.UtcNow - t0).TotalMilliseconds, cpu = me.TotalProcessorTime.TotalMilliseconds - c0, dw = DwmMs() - d0;
+            // drawn by its own thread at the screen's pace; the others as often as they are stepped
+            double fps = w is Views.Direct3DSnowfall d3 ? (d3.TestFrames - frames0) / (wall / 1000) : 1000.0 / ms;
+            string drawing = w is Views.Direct3DSnowfall d3b
+                ? $" (its drawing thread {(DrawingThreadMs() - thread0) / wall * 100:0.0}% of one core, {(d3b.TestBusyMs - busy0) / Math.Max(1, d3b.TestFrames - frames0):0.00} ms a frame)" : "";
+            double DrawingThreadMs()
+            {
+                if (w is not Views.Direct3DSnowfall d) return 0;
+                me.Refresh();
+                foreach (System.Diagnostics.ProcessThread t in me.Threads)
+                    if (t.Id == d.TestThread) try { return t.TotalProcessorTime.TotalMilliseconds; } catch (InvalidOperationException) { }
+                return 0;
+            }
             // the picture: only the backdrop's middle (ours: the backdrop, and the snow that clicks pass through)
             var r = new System.Drawing.Rectangle((int)((scr.Left / k + 140) * k), (int)((scr.Top / k + 160) * k), (int)(860 * k), (int)(440 * k));
             bool ours = true, through = true;
@@ -563,12 +618,44 @@ public partial class MainWindow
                     if (h == w.Handle) through = false;
                     if (h == IntPtr.Zero || Native.GetWindowThreadProcessId(h, out uint pid) == 0 || pid != (uint)Environment.ProcessId) ours = false;
                 }
-            string look = "no picture: another program's window is in the way";
-            if (ours)
+            // every window over the backdrop must be ours, click-through ones too (asking for the window at a point
+            // goes past those, a picture doesn't: on 10.12 one of another program's lay over the backdrop unseen)
+            var backHwnd = new System.Windows.Interop.WindowInteropHelper(backdrop).Handle;
+            var foreign = Native.ForeignAbove(backHwnd, new Native.RECT { Left = r.Left, Top = r.Top, Right = r.Right, Bottom = r.Bottom });
+            string look = foreign != IntPtr.Zero ? $"no picture: a window of {ProcessOf(foreign)} is over the backdrop"
+                        : Native.Cloaked(backHwnd) ? "no picture: the backdrop is not on the screen" : "no picture: another program's window is in the way";
+            if (ours && foreign == IntPtr.Zero && !Native.Cloaked(backHwnd))
             {
                 using var bmp = new System.Drawing.Bitmap(r.Width, r.Height);
+                var reckoned = (w as Views.Direct3DSnowfall)?.TestReckoned();
                 using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(r.Left, r.Top, 0, 0, r.Size);
-                bmp.Save(System.IO.Path.Combine(dir, $"snowfall-{ms}-{density}-{height}.png"));
+                string where = "";
+                if (reckoned != null)
+                {
+                    // DWM moves the flakes by the same sums the island reckons their landing with: the big ones must be
+                    // drawn just where they are reckoned to be (and, as a check of the check, not a little beside it)
+                    int Seen(double dx, double dy)
+                    {
+                        int n = 0;
+                        foreach (var (at, _, depth, crystal) in reckoned)
+                        {
+                            if (depth < 2 || crystal) continue;
+                            int cx = (int)((at.X + dx) * k) - r.Left, cy = (int)((at.Y + dy) * k) - r.Top, rad = (int)(6 * k);
+                            if (cx < rad || cy < rad || cx >= bmp.Width - rad || cy >= bmp.Height - rad) continue;
+                            int best = 0;
+                            for (int y = cy - rad; y <= cy + rad; y++)
+                                for (int x = cx - rad; x <= cx + rad; x++) { var p = bmp.GetPixel(x, y); best = Math.Max(best, (p.R + p.G + p.B) / 3); }
+                            if (best > (backColor.R + backColor.G + backColor.B) / 3 + 60) n++;
+                        }
+                        return n;
+                    }
+                    int near = reckoned.Count(f => f.Depth == 2 && !f.Crystal && r.Contains((int)(f.At.X * k), (int)(f.At.Y * k)));
+                    int there = Seen(0, 0), beside = Seen(37, 23);
+                    // three seen at least, or all of them where fewer are near (a light snowfall over a small area: 2)
+                    bool right = there > 0 && there >= Math.Max(Math.Min(3, near), beside * 3) && there >= 0.6 * Math.Max(1, near - 2);
+                    if (!right) fails++;
+                    where = $"; the near flakes where reckoned: {there}, beside it: {beside} (of about {near}) -> {(right ? "ok" : "FAIL")}";
+                }
                 long back = 0, snow = 0, other = 0;
                 for (int y = 0; y < bmp.Height; y += 2)
                     for (int x = 0; x < bmp.Width; x += 2)
@@ -580,17 +667,152 @@ public partial class MainWindow
                         else other++;
                     }
                 long all = back + snow + other;
-                look = $"see-through {back * 100.0 / all:0.0}%, snow {snow * 100.0 / all:0.00}%, other {other * 100.0 / all:0.00}%";
+                look = $"see-through {back * 100.0 / all:0.0}%, snow {snow * 100.0 / all:0.00}%, other {other * 100.0 / all:0.00}%{where}";
+                // kept only if it is the backdrop: anything else in it is not ours to keep
+                if (back * 100.0 / all >= 50) bmp.Save(System.IO.Path.Combine(dir, $"snowfall-{kind}-{density}.png"));
+                else look += " (the backdrop is not in the picture: not kept)";
                 if (back * 100.0 / all < 80 || snow == 0 && height == 1) fails++;
             }
             if (!through) fails++;
-            Log.Write($"snowfalltest: {name} ({1000 / ms} frames a second): Atoll {cpu / wall * 100:0.0}% of one core, GPU {g1.Result:0.0}%; DWM {dw / wall * 100:0.0}% of one core, GPU {g2.Result:0.0}%; {look}; clicks pass through: {through}; flakes {w.TestState.Flakes}");
+            Log.Write($"snowfalltest: {name} ({fps:0} frames a second): Atoll {cpu / wall * 100:0.0}% of one core{drawing}, GPU {g1.Result:0.0}%; DWM {dw / wall * 100:0.0}% of one core, GPU {g2.Result:0.0}%; {look}; clicks pass through: {through}; flakes {w.TestState.Flakes}");
             tick.Stop();
             w.Close();
             await Task.Delay(1500);
         }
         backdrop.Close();
+
+        static string ProcessOf(IntPtr h)
+        {
+            Native.GetWindowThreadProcessId(h, out uint pid);
+            try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; }
+            catch (ArgumentException) { return "a program that has ended"; }
+        }
+
+        // the garland twinkling round the folded pill, against none
+        async Task<string> Cost()
+        {
+            await Task.Delay(2500);
+            me.Refresh(); var c0 = me.TotalProcessorTime.TotalMilliseconds; double d0 = DwmMs(); var t0 = DateTime.UtcNow;
+            var g1 = Services.SystemStats.GpuOf(Environment.ProcessId, 8000); var g2 = Services.SystemStats.GpuOf(dwmPid, 8000);
+            await Task.WhenAll(g1, g2);
+            me.Refresh(); double wall = (DateTime.UtcNow - t0).TotalMilliseconds;
+            return $"Atoll {(me.TotalProcessorTime.TotalMilliseconds - c0) / wall * 100:0.0}% of one core, GPU {g1.Result:0.0}%; DWM {(DwmMs() - d0) / wall * 100:0.0}% of one core, GPU {g2.Result:0.0}%";
+        }
+        _settings.NewYearMode = "on"; _settings.NewYearSnow = false; _settings.NewYearFrost = false; _settings.NewYearSnowfall = false; _settings.Garland = "lights";
+        ApplyNewYear();
+        int r0 = _glowRebuilds, gb0 = Garland.Builds;
+        Log.Write($"snowfalltest: garland twinkling (shown {Garland.Visibility}, {_mode}, glow on the card {Garland.GlowElsewhere}): {await Cost()}; built {Garland.Builds - gb0} times, glows made {_glowRebuilds - r0} times");
+        _settings.Garland = ""; ApplyGarland();
+        Log.Write($"snowfalltest: no garland: {await Cost()}");
+        _settings.Garland = "lights"; ApplyGarland();
+        Log.Write($"snowfalltest: garland twinkling again: {await Cost()}");
+        // snow settling on the island with no snowfall: its own flakes fall all the time
+        _settings.Garland = ""; ApplyGarland();
+        _settings.NewYearSnow = true; ApplyNewYear();
+        var ownSnow = await Cost();
+        Log.Write($"snowfalltest: the island's own snow (flakes on the card {SnowLayer.FlakesElsewhere}): {ownSnow}; flakes {SnowLayer.TestState.Flakes}");
+        _settings.NewYearSnow = false; ApplyNewYear();
+        Log.Write($"snowfalltest: no snow on the island: {await Cost()}");
         Log.Write($"snowfalltest: {(fails == 0 ? "all ok" : fails + " FAILED")}");
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// Test (--run backdroptest, with --cover): is a backdrop window of ours seen in pictures of the screen? Its colour
+    /// as it draws itself, and the average of a few pixels of the screen at its middle (no picture is kept).
+    /// </summary>
+    private async Task RunBackdropTestAsync()
+    {
+        Settings.ReadOnly = true;
+        await Task.Delay(3000);
+        var scr = System.Windows.Forms.Screen.FromHandle(_hwnd).Bounds;
+        double k = Dpi;
+        foreach (var (topmost, layered) in new[] { (true, false), (true, true), (false, true) })
+        {
+            var backdrop = new Window
+            {
+                WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = topmost, ShowActivated = false, AllowsTransparency = layered,
+                Left = scr.Left / k + 120, Top = scr.Top / k + 140, Width = 300, Height = 200, Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2B, 0x4A, 0x6F)),
+            };
+            backdrop.Show();
+            await Task.Delay(1500);
+            var h = new System.Windows.Interop.WindowInteropHelper(backdrop).Handle;
+            Native.GetWindowDisplayAffinity(h, out uint affinity);
+            Native.GetWindowRect(h, out var wr);
+            var mid = new Native.POINT { X = (wr.Left + wr.Right) / 2, Y = (wr.Top + wr.Bottom) / 2 };
+            var at = Native.WindowFromPoint(mid);
+            Native.GetWindowThreadProcessId(at, out uint atPid);
+            var foreign = Native.ForeignAbove(h, new Native.RECT { Left = mid.X - 2, Top = mid.Y - 2, Right = mid.X + 2, Bottom = mid.Y + 2 });
+            string Mean(System.Drawing.Bitmap b)
+            {
+                long r = 0, g = 0, bl = 0; int n = 0;
+                for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) { var c = b.GetPixel(x, y); r += c.R; g += c.G; bl += c.B; n++; }
+                return $"{r / n:X2}{g / n:X2}{bl / n:X2}";
+            }
+            string drawn;
+            using (var own = new System.Drawing.Bitmap(wr.Right - wr.Left, wr.Bottom - wr.Top))
+            {
+                using (var g = System.Drawing.Graphics.FromImage(own)) { var dc = g.GetHdc(); Native.PrintFull(h, dc); g.ReleaseHdc(dc); }
+                drawn = Mean(own);
+            }
+            string seen = "not looked at (another program's window over it)";
+            if (foreign == IntPtr.Zero && atPid == (uint)Environment.ProcessId)
+                using (var few = new System.Drawing.Bitmap(4, 4))
+                {
+                    using (var g = System.Drawing.Graphics.FromImage(few)) g.CopyFromScreen(mid.X - 2, mid.Y - 2, 0, 0, few.Size);
+                    seen = Mean(few);
+                }
+            Log.Write($"backdroptest: topmost {topmost}, layered {layered}: visible {Native.IsWindowVisible(h)}, cloaked {Native.Cloaked(h)}, affinity 0x{affinity:X}, " +
+                      $"at its middle {(at == h ? "itself" : atPid == (uint)Environment.ProcessId ? "another of ours" : "another program's")}; draws itself 2B4A6F? {drawn}; on the screen {seen}");
+            backdrop.Close();
+        }
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// Test (--run comptest dir, with --cover): can Windows' composition draw over the island's own (see-through) window?
+    /// A red bar is put in the middle of the folded pill and looked for in a picture of the pill (only our window).
+    /// </summary>
+    private async Task RunCompositionTestAsync(string dir)
+    {
+        Settings.ReadOnly = true;
+        Island.IsHitTestVisible = false; _settings.ExpandOnHover = false;
+        System.IO.Directory.CreateDirectory(dir);
+        await Task.Delay(4000);
+        var target = Services.Composition.TargetFor(_hwnd, topmost: true);
+        Log.Write($"comptest: a composition target on the island's window: {target != null}");
+        if (target != null && Services.Composition.Compositor is { } c)
+        {
+            double k = Dpi;
+            var mid = Island.TranslatePoint(new Point(Island.ActualWidth / 2, Island.ActualHeight / 2), this);
+            var bar = c.CreateSpriteVisual();
+            bar.Size = new System.Numerics.Vector2((float)(40 * k), (float)(8 * k));
+            bar.Offset = new System.Numerics.Vector3((float)((mid.X - 20) * k), (float)((mid.Y - 4) * k), 0);
+            bar.Brush = c.CreateColorBrush(Windows.UI.Color.FromArgb(255, 255, 0, 0));
+            target.Root = bar;
+            await Task.Delay(1500);
+            var tl = Island.PointToScreen(new Point(0, 0)); var br = Island.PointToScreen(new Point(Island.ActualWidth, Island.ActualHeight));
+            var r = System.Drawing.Rectangle.FromLTRB((int)tl.X + 2, (int)tl.Y + 2, (int)br.X - 2, (int)br.Y - 2);
+            bool ours = true;
+            for (int i = 0; i <= 8; i++)
+                for (int j = 0; j <= 4; j++)
+                {
+                    var h = Native.WindowFromPoint(new Native.POINT { X = r.Left + r.Width * i / 8, Y = r.Top + r.Height * j / 4 });
+                    if (h == IntPtr.Zero || Native.GetWindowThreadProcessId(h, out uint pid) == 0 || pid != (uint)Environment.ProcessId) ours = false;
+                }
+            if (!ours) Log.Write("comptest: another program's window is over the pill, no picture");
+            else
+            {
+                using var bmp = new System.Drawing.Bitmap(r.Width, r.Height);
+                using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(r.Left, r.Top, 0, 0, r.Size);
+                bmp.Save(System.IO.Path.Combine(dir, "comptest.png"));
+                int red = 0;
+                for (int y = 0; y < bmp.Height; y++) for (int x = 0; x < bmp.Width; x++) { var px = bmp.GetPixel(x, y); if (px.R > 200 && px.G < 60 && px.B < 60) red++; }
+                Log.Write($"comptest: red pixels over the pill: {red} (the bar is {(int)(40 * k) * (int)(8 * k)}) -> {(red > 100 ? "composition draws over the island" : "NOT drawn")}");
+            }
+            target.Root = null;
+            target.Dispose();
+        }
         Application.Current.Shutdown();
     }
 
@@ -618,6 +840,209 @@ public partial class MainWindow
         _settings.NewYearSnowfall = true; ApplyNewYear();
         await Phase("garland and snowfall over the screen");
         CloseSnowfall();
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// Test (--run snowofftest, with --cover): snow switched off goes away instead of hanging where it was — the
+    /// island's own flakes on the card and the snowfall's window, by each switch (snow on the island, the snowfall,
+    /// the whole New Year mood), with the frost off (the snow's timer stops) and on; switched on again, it falls again.
+    /// </summary>
+    private async Task RunSnowOffTestAsync()
+    {
+        Settings.ReadOnly = true;
+        Island.IsHitTestVisible = false; _settings.ExpandOnHover = false; _settings.LiteGraphics = false;
+        _desktopForTests = true;
+        await Task.Delay(3000);
+        int fails = 0;
+        void Check(string what, bool ok) { if (!ok) fails++; Log.Write($"snowofftest: {what}: {(ok ? "ok" : "FAIL")}"); }
+        bool FlakesShown() => _flakeLayer is { IsVisible: true } && _flakeDots.Any(d => d.IsVisible);
+        async Task<bool> Until(Func<bool> what) { for (int i = 0; i < 50 && !what(); i++) await Task.Delay(100); return what(); }
+        async Task<bool> StaysOff() { for (int i = 0; i < 10; i++) { if (FlakesShown()) return false; await Task.Delay(100); } return true; }
+        void Set(string mode, bool snow, bool frost, bool snowfall)
+        {
+            _settings.NewYearMode = mode; _settings.NewYearSnow = snow; _settings.NewYearFrost = frost; _settings.NewYearFrostAlways = frost;
+            _settings.NewYearSnowfall = snowfall; _settings.NewYearSnowfallLight = false; _settings.Garland = "";
+            ApplyNewYear();
+        }
+
+        foreach (var (name, off) in new (string, Action)[]
+        {
+            ("snow on the island off", () => Set("on", false, false, false)),
+            ("snow on the island off, the frost on", () => Set("on", false, true, false)),
+            ("the New Year mood off", () => Set("off", true, false, false)),
+        })
+        {
+            Set("on", true, false, false);
+            bool falling = await Until(FlakesShown);
+            Check($"the island's own flakes fall (on the card: {SnowLayer.FlakesElsewhere}, {_flakeDots.Count(d => d.IsVisible)} seen; hidden {_hidden}, full screen {_fullscreenFront})", falling);
+            off();
+            Check($"{name}: no flake left (the snow's timer {(_snowTimer.IsEnabled ? "on" : "off")})", await StaysOff());
+        }
+
+        // the snowfall over the screen shows only while the desktop can be seen
+        Set("on", false, false, true);
+        if (await Until(() => _snowfall is { IsVisible: true }) && _snowfall is { } fall)
+        {
+            var h = fall.Handle;
+            Set("on", false, false, false);
+            Check("snowfall off: its window gone", _snowfall == null && !Native.IsWindowVisible(h));
+            Set("on", false, false, true);
+            if (await Until(() => _snowfall is { IsVisible: true }) && _snowfall is { } again)
+            {
+                h = again.Handle;
+                Set("off", false, false, true);
+                Check("the New Year mood off with the snowfall: its window gone", _snowfall == null && !Native.IsWindowVisible(h));
+            }
+        }
+        else Log.Write("snowofftest: the snowfall didn't show (a window over the whole desktop?): not checked");
+        Set("off", false, false, false);
+        Check("all off: the snow's timer stopped", !_snowTimer.IsEnabled);
+        Log.Write($"snowofftest: {(fails == 0 ? "all ok" : fails + " FAILED")}");
+        Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// Test (--run snowheaptest &lt;dir&gt;, with --cover; wall.png in dir): snow on the island piles up in a handful
+    /// round the middle, not in a band along the whole top (2.4.0); the island's own flakes fall only with the desktop
+    /// round it — a program's window under the island, or just below it, and they stop, those in the air melt; switched
+    /// off, the snow is all gone. Pictures over our own picture round the top middle of the screen; the "program" is a
+    /// window of the test's own.
+    /// </summary>
+    private async Task RunSnowHeapTestAsync(string dir)
+    {
+        Settings.ReadOnly = true;
+        Island.IsHitTestVisible = false; _settings.ExpandOnHover = false; NoClickOutside = true;
+        _settings.YieldToCursor = false; _settings.PlacePerApp = false; _settings.FollowMonitor = false; _settings.LiteGraphics = false;
+        _desktopForTests = true;
+        System.IO.Directory.CreateDirectory(dir);
+        int fails = 0;
+        void Check(string what, bool ok) { if (!ok) fails++; Log.Write($"snowheaptest: {what}: {(ok ? "ok" : "FAIL")}"); }
+        var scr = System.Windows.Forms.Screen.FromHandle(_hwnd).Bounds;
+        double k = Dpi, midX = (scr.Left + scr.Width / 2.0) / k;
+        Window Plain(double x, double y, double w, double h, System.Windows.Media.Brush fill) => new()
+        {
+            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false,
+            Left = x, Top = y, Width = w, Height = h, Background = fill,
+        };
+        var wall = new System.Windows.Media.Imaging.BitmapImage(new Uri(System.IO.Path.Combine(dir, "wall.png")));
+        var backdrop = Plain(midX - 700, scr.Top / k, 1400, 760, new System.Windows.Media.ImageBrush(wall) { Stretch = System.Windows.Media.Stretch.UniformToFill });
+        backdrop.Show();
+        _settings.Attach = ""; _settings.Docked = false; _settings.CenterX = midX; _settings.Top = scr.Top / k + 60;
+        ApplyDock(animate: false); ClampPosition();
+        _settings.NewYearMode = "on"; _settings.NewYearSnow = true; _settings.NewYearSnowfall = false; _settings.NewYearFrost = false;
+        _settings.NewYearHats = false; _settings.Garland = "";
+        ApplyNewYear();
+        Native.KeepTopmost(_hwnd);
+        _demoMedia = _demoMedia! with { IsPlaying = true }; UpdateMediaUi();
+
+        bool OnlyOurs(System.Drawing.Rectangle r)
+        {
+            for (int i = 0; i <= 10; i++)
+                for (int j = 0; j <= 8; j++)
+                {
+                    var h = Native.WindowFromPoint(new Native.POINT { X = r.Left + r.Width * i / 10, Y = r.Top + r.Height * j / 8 });
+                    if (h == IntPtr.Zero || Native.GetWindowThreadProcessId(h, out uint pid) == 0 || pid != (uint)Environment.ProcessId) return false;
+                }
+            return true;
+        }
+        void Shot(string name, int padX = 120, int padTop = 50, int padBottom = 160)
+        {
+            var b = IslandOnScreen();
+            var r = System.Drawing.Rectangle.FromLTRB((int)(b.Left * k) - padX, (int)(b.Top * k) - padTop, (int)(b.Right * k) + padX, (int)(b.Bottom * k) + padBottom);
+            r.Intersect(scr);
+            if (!OnlyOurs(r)) { Log.Write($"snowheaptest: {name}: another program's window is in the way, no picture"); return; }
+            using var bmp = new System.Drawing.Bitmap(r.Width, r.Height);
+            using (var g = System.Drawing.Graphics.FromImage(bmp)) g.CopyFromScreen(r.Left, r.Top, 0, 0, r.Size);
+            bmp.Save(System.IO.Path.Combine(dir, name + ".png"));
+        }
+        bool FlakesShown() => _flakeLayer is { IsVisible: true } && _flakeDots.Any(d => d.IsVisible);
+        async Task<bool> Until(Func<bool> what, int tenths = 50) { for (int i = 0; i < tenths && !what(); i++) await Task.Delay(100); return what(); }
+        string Lying() => $"{SnowLayer.TestMounds}, highest {SnowLayer.TestState.Drift:0.0} DIP";
+
+        await Task.Delay(2000);
+        // switched on: a handful lies there at once (bare, nothing was seen while a program covered the screen)
+        var m = SnowLayer.TestMounds;
+        Check($"switched on: a handful lies there at once: {Lying()}",
+              m.Mounds is >= 1 and <= 3 && m.Covered < 0.6 && m.PeakAt is > 0.15 and < 0.85 && SnowLayer.TestState.Drift > 5);
+        Shot("0-switched-on");
+        SnowLayer.Clear();
+        Check($"the island's own flakes fall over the desktop ({_flakeDots.Count(d => d.IsVisible)} seen)", SnowLayer.Snow && await Until(FlakesShown));
+        // as it falls: a handful grows round the middle, the rest of the top stays bare
+        await Task.Delay(20000);
+        m = SnowLayer.TestMounds;
+        Check($"after 20 s: a little, round the middle, not along the whole top: {Lying()}",
+              m.PeakAt is > 0.15 and < 0.85 && m.Covered < 0.6 && SnowLayer.TestState.Drift > 1);
+        Shot("1-snowing-20s");
+        await Task.Delay(40000);
+        m = SnowLayer.TestMounds;
+        Check($"after 60 s: a handful to be seen, not along the whole top: {Lying()}",
+              m.Mounds is >= 1 and <= 3 && m.Covered < 0.6 && SnowLayer.TestState.Drift > 3);
+        Shot("2-snowing-60s");
+        SnowLayer.TestFill(99);
+        await Task.Delay(1500);
+        var full = SnowLayer.TestMounds;
+        Check($"a while later, full: the highest point near the middle, the ends bare: {Lying()}",
+              full.PeakAt is > 0.25 and < 0.75 && full.Covered < 0.6 && SnowLayer.TestState.Drift > 7);
+        Shot("3-a-while-later");
+
+        // opened and folded: the handful stays where it lies, the open top doesn't fill along
+        _pinnedOpen = true; TabMusic.IsChecked = true; Expand();
+        await Task.Delay(2500);
+        Check($"open: still a handful: {Lying()}; no flake over its insides ({SnowLayer.TestFlakesInside})", SnowLayer.TestMounds.Covered < 0.5 && SnowLayer.TestFlakesInside == 0);
+        Shot("4-open", 40, 40, 30);
+        _pinnedOpen = false; SetMode(Mode.Compact);
+        await Task.Delay(2500);
+        Check($"folded again: {Lying()}", SnowLayer.TestMounds.Mounds is >= 1 and <= 3);
+
+        // a program's window: under the island (it floats over its top), then only below it
+        var b0 = IslandOnScreen();
+        var program = Plain(b0.Left - 170, b0.Top - 30, b0.Width + 340, b0.Height + 300, new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF4, 0xF5, 0xF7)));
+        program.Content = new Border
+        {
+            BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xC9, 0xCC, 0xD1)), BorderThickness = new Thickness(1),
+            Child = new Border { Height = 34, VerticalAlignment = VerticalAlignment.Top, Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE4, 0xE6, 0xEA)) },
+        };
+        program.Show();
+        _programsForTests.Add(new System.Windows.Interop.WindowInteropHelper(program).Handle);
+        Native.KeepTopmost(_hwnd);
+        bool stopped = await Until(() => !SnowLayer.Snow, 30);
+        bool gone = await Until(() => !FlakesShown(), 15);
+        Check($"a program under the island: no new flakes ({stopped}), those in the air melted at once ({gone}); the snow lying on it stays: {Lying()}",
+              stopped && gone && SnowLayer.TestState.Drift > 5);
+        await Task.Delay(1500);
+        Check("a program under the island: still none", !FlakesShown());
+        Shot("5-program-under-the-island", 150, 60, 200);
+        program.Top = b0.Bottom + 12;
+        bool back = await Until(() => SnowLayer.Snow, 30);
+        await Task.Delay(1500);
+        Check($"a program only just below the island: no flakes ({!SnowLayer.Snow}, {_flakeDots.Count(d => d.IsVisible)} seen)", !back && !FlakesShown());
+        program.Close();
+        Check($"the program gone: the flakes fall again", await Until(() => SnowLayer.Snow, 30) && await Until(FlakesShown));
+        await Task.Delay(3000);
+        Shot("6-program-gone");
+
+        // the light snowfall instead (its flakes are few: 2.4.1's first try showed no snow on the island for minutes)
+        SnowLayer.Clear();
+        _settings.NewYearSnowfall = true; _settings.NewYearSnowfallLight = true; ApplyNewYear();
+        bool falling = await Until(() => _snowfall is { IsVisible: true }, 50);
+        await Task.Delay(60000);
+        m = SnowLayer.TestMounds;
+        Check($"the light snowfall, 60 s: a handful to be seen ({falling}, the island's own flakes off: {!SnowLayer.Snow}): {Lying()}",
+              falling && !SnowLayer.Snow && m.Mounds is >= 1 and <= 3 && m.Covered < 0.6 && SnowLayer.TestState.Drift > 3);
+        Shot("7-snowfall-60s");
+
+        // switched off: the falling flakes and the handful go at once
+        _settings.NewYearSnow = false; ApplyNewYear();
+        await Task.Delay(300);
+        Check($"snow off: nothing in the air ({_flakeDots.Count(d => d.IsVisible)} seen), nothing lying ({SnowLayer.TestState.Drift:0.0})", !FlakesShown() && SnowLayer.TestState.Drift == 0);
+        await Task.Delay(1500);
+        Check("snow off: still nothing", !FlakesShown());
+        Shot("8-snow-off");
+        CloseSnowfall();
+
+        backdrop.Close();
+        Log.Write($"snowheaptest: {(fails == 0 ? "all ok" : fails + " FAILED")}");
         Application.Current.Shutdown();
     }
 #endif

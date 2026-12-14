@@ -48,6 +48,13 @@ public static class FileDropActions
                 if (names.Add(n)) return n;
             }
         }
+        // an empty folder: "empty/", a second one of that name "empty (2)/" (its slash added after the name is settled)
+        string UniqueFolder(string relative)
+        {
+            var n = relative.Replace('\\', '/');
+            for (int i = 2; !names.Add(n + "/"); i++) n = $"{relative.Replace('\\', '/')} ({i})";
+            return n + "/";
+        }
         void Add(ZipArchive archive, string file, string entryName)
         {
             var entry = archive.CreateEntry(UniqueName(entryName), CompressionLevel.Optimal);
@@ -74,11 +81,18 @@ public static class FileDropActions
                  : Path.GetFileNameWithoutExtension(first);
         var zip = Unique(Path.Combine(dir, name + ".zip"));
         // written to a file beside it and given its name only when whole: a failure (a locked file, an odd date) never
-        // leaves a broken archive under the real name
-        var part = zip + ".part";
+        // leaves a broken archive under the real name. That file is a new one of our own: one already there (another
+        // archive being written) is neither opened nor removed
+        string part = zip + ".part";
+        FileStream? partFile = null;
+        for (int i = 2; partFile == null; i++)
+        {
+            try { partFile = new FileStream(part, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) when (File.Exists(part) && i < 100) { part = $"{zip}.{i}.part"; }
+        }
         try
         {
-            using (var archive = ZipFile.Open(part, ZipArchiveMode.Create))
+            using (var archive = new ZipArchive(partFile, ZipArchiveMode.Create))
                 foreach (var p in paths)
                 {
                     if (Directory.Exists(p))
@@ -88,7 +102,7 @@ public static class FileDropActions
                             Add(archive, f, Path.GetRelativePath(rootDir, f));
                         // empty folders are part of the structure too
                         foreach (var d in Directory.EnumerateDirectories(p, "*", SearchOption.AllDirectories).Append(p))
-                            if (!Directory.EnumerateFileSystemEntries(d).Any()) archive.CreateEntry(UniqueName(Path.GetRelativePath(rootDir, d).Replace('\\', '/') + "/"));
+                            if (!Directory.EnumerateFileSystemEntries(d).Any()) archive.CreateEntry(UniqueFolder(Path.GetRelativePath(rootDir, d)));
                     }
                     else Add(archive, p, Path.GetFileName(p));
                 }
@@ -96,6 +110,7 @@ public static class FileDropActions
         }
         catch
         {
+            partFile.Dispose();
             try { File.Delete(part); } catch { /* nothing to clean */ }
             throw;
         }

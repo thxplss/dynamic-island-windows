@@ -81,4 +81,28 @@ public class NewYearTests
         Assert.Equal(0, NewYear.DaysToDecember(new DateTime(2027, 1, 10)));
         Assert.Equal(320, NewYear.DaysToDecember(new DateTime(2027, 1, 15)));
     }
+
+    [Fact]
+    public void A_show_that_ends_does_not_forget_the_one_still_on()
+    {
+        Exception? error = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                var screen = new System.Windows.Rect(0, 0, 800, 600);
+                var preview = new DynamicIsland.Views.FireworksWindow(screen, new System.Windows.Point(400, 40));   // 23:59:58
+                var midnight = new DynamicIsland.Views.FireworksWindow(screen, new System.Windows.Point(400, 40));
+                preview.Close();
+                Assert.Same(midnight, DynamicIsland.Views.FireworksWindow.Current);   // the preview button must still wait
+                midnight.Close();
+                Assert.Null(DynamicIsland.Views.FireworksWindow.Current);
+            }
+            catch (Exception e) { error = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (error != null) throw error;
+    }
 }
