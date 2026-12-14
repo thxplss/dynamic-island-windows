@@ -39,7 +39,7 @@ public sealed partial class CalendarService
     private List<Event> _ics = [];
     private DateTime _icsLoaded;
     private string _icsUrl = "";
-    private int _refreshing;
+    private Task? _loading;
 
     public string? Error { get; private set; }
 
@@ -53,18 +53,34 @@ public sealed partial class CalendarService
         // another address: the old calendar's events go at once, not after 15 minutes
         if (url != _icsUrl) { _ics = []; _icsLoaded = default; _icsUrl = url; force = true; }
         if (!force && DateTime.Now - _icsLoaded < TimeSpan.FromMinutes(15)) return;
-        if (Interlocked.Exchange(ref _refreshing, 1) == 1) return;   // one download at a time
-        try
+        // one download at a time: asked again meanwhile (the address was changed), it waits for that one, which goes
+        // on to read the new address (the list stayed empty till the next refresh, a quarter of an hour later)
+        if (_loading is { IsCompleted: false } busy) { await busy; return; }
+        _loading = Load();
+        await _loading;
+    }
+
+    private async Task Load()
+    {
+        while (_icsUrl.Length > 0)
         {
-            var fetch = url.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase) ? "https://" + url[9..] : url;
-            var text = await Http.GetStringAsync(fetch);
-            if (url != _icsUrl) return;   // the address changed meanwhile
-            _ics = Parse(text, DateTime.Now.AddDays(-1), DateTime.Now.AddDays(DaysAhead));
-            _icsLoaded = DateTime.Now;
-            Error = null;
+            var want = _icsUrl;
+            try
+            {
+                var fetch = want.StartsWith("webcal://", StringComparison.OrdinalIgnoreCase) ? "https://" + want[9..] : want;
+                var text = await Http.GetStringAsync(fetch);
+                if (want != _icsUrl) continue;   // the address changed meanwhile: the new one
+                _ics = Parse(text, DateTime.Now.AddDays(-1), DateTime.Now.AddDays(DaysAhead));
+                _icsLoaded = DateTime.Now;
+                Error = null;
+            }
+            catch (Exception e)
+            {
+                if (want != _icsUrl) continue;
+                Error = e.Message;   // the events read before stay
+            }
+            return;
         }
-        catch (Exception e) { Error = e.Message; }   // the events read before stay
-        finally { Volatile.Write(ref _refreshing, 0); }
     }
 
     public List<Event> Upcoming(int days = 7)
@@ -100,13 +116,16 @@ public sealed partial class CalendarService
         if (!rel.Success) rel = Regex.Match(s, @"(\d+)\s*(分钟|小时|天|周|个月)后?");
         if (rel.Success && int.TryParse(rel.Groups[1].Value, out int n))
         {
-            var u = rel.Groups[2].Value;
-            if (u.StartsWith("мес") || u.StartsWith("міс") || u.StartsWith("mon") || u.StartsWith("mes") || u == "个月") return now.AddMonths(n);
-            if (u.StartsWith("нед") || u.StartsWith("тиж") || u.StartsWith("week") || u.StartsWith("woche") || u.StartsWith("seman") || u == "周") return now.AddDays(7 * n);
-            if (u.StartsWith('д') || u.StartsWith("day") || u.StartsWith("día") || u.StartsWith("dia") || u.StartsWith("tag") || u == "天") return now.AddDays(n);
-            if (u.StartsWith('ч') || u.StartsWith("год") || u.StartsWith('h') || u.StartsWith("std") || u.StartsWith("stunde") || u.StartsWith("hora") || u == "小时") return now.AddHours(n);
-            if (u.StartsWith('м') || u.StartsWith("хв") || u.StartsWith("min") || u == "m" || u == "分钟") return now.AddMinutes(n);
-            return null;   // a unit it doesn't know: not guessed (it used to become an hour of the day)
+            if (Later(now, n, rel.Groups[2].Value) is not { } at) return null;   // a unit it doesn't know: not guessed
+            // "через 2 часа 30 минут": the next pairs too
+            var rest = s[(rel.Index + rel.Length)..];
+            for (var more = Regex.Match(rest, @"^\s*(?:,|и|і|and|y|und|e)?\s*(\d+)\s*([a-zа-яёіїєíú]+)"); more.Success; more = Regex.Match(rest, @"^\s*(?:,|и|і|and|y|und|e)?\s*(\d+)\s*([a-zа-яёіїєíú]+)"))
+            {
+                if (Later(at, int.Parse(more.Groups[1].Value), more.Groups[2].Value) is not { } further) break;
+                at = further;
+                rest = rest[more.Length..];
+            }
+            return at;
         }
 
         string[] dayAfter = ["послезавтра", "післязавтра", "day after tomorrow", "pasado mañana", "übermorgen", "depois de amanhã", "后天"];
@@ -151,7 +170,9 @@ public sealed partial class CalendarService
         else
         {
             var time = Regex.Match(s, @"(\d{1,2})[:.](\d{2})");
-            if (!time.Success) time = Regex.Match(s, @"\b(\d{1,2})\b()");
+            // "забрать 2 заказа завтра в 9": the hour is the number after "в", not the first one written
+            if (!time.Success) time = Regex.Match(s, @"(?:^|\s)(?:в|о|об|at|um|a las|a la|às|à)\s+(\d{1,2})\b()");
+            if (!time.Success) time = Regex.Match(s, @"\b(\d{1,2})\b()", RegexOptions.RightToLeft);
             if (!time.Success) return date.Success && !dottedTime ? day.AddHours(9) : null;
             h = int.Parse(time.Groups[1].Value);
             min = time.Groups[2].Value.Length > 0 ? int.Parse(time.Groups[2].Value) : 0;
@@ -162,10 +183,23 @@ public sealed partial class CalendarService
         return result;
     }
 
+    /// <summary>So many units after a moment; null for a unit it doesn't know.</summary>
+    private static DateTime? Later(DateTime from, int n, string u)
+    {
+        // years before hours: Russian "год" is a year, Ukrainian "година" an hour
+        if (u is "год" or "года" or "годы" or "лет" || u.StartsWith("рік") || u.StartsWith("рок") || u.StartsWith("year") || u.StartsWith("año") || u.StartsWith("ano") || u.StartsWith("jahr") || u == "年") return from.AddYears(n);
+        if (u.StartsWith("мес") || u.StartsWith("міс") || u.StartsWith("mon") || u.StartsWith("mes") || u == "个月") return from.AddMonths(n);
+        if (u.StartsWith("нед") || u.StartsWith("тиж") || u.StartsWith("week") || u.StartsWith("woche") || u.StartsWith("seman") || u == "周") return from.AddDays(7 * n);
+        if (u.StartsWith('д') || u.StartsWith("day") || u.StartsWith("día") || u.StartsWith("dia") || u.StartsWith("tag") || u == "天") return from.AddDays(n);
+        if (u.StartsWith('ч') || u.StartsWith("годин") || u.StartsWith('h') || u.StartsWith("std") || u.StartsWith("stunde") || u.StartsWith("hora") || u == "小时") return from.AddHours(n);
+        if (u.StartsWith('м') || u.StartsWith("хв") || u.StartsWith("min") || u == "m" || u == "分钟") return from.AddMinutes(n);
+        return null;
+    }
+
     /// <summary>The words of a reminder without its time: "позвонить маме завтра в 9:00" → "позвонить маме".</summary>
     public static string WithoutWhen(string s)
     {
-        var t = Regex.Replace(s, @"(послезавтра|післязавтра|завтра|сегодня|сьогодні|day after tomorrow|tomorrow|today|(?:через|in)\s+\d+\s*\S+|(?:\b(?:в|о|at)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])|\b(?:в|о|at)\s+\d{1,2}(?:[:.]\d{2})?\b|\d{1,2}:\d{2}|\d{1,2}\.\d{1,2}(?:\.\d{2,4})?)", "", RegexOptions.IgnoreCase);
+        var t = Regex.Replace(s, @"(послезавтра|післязавтра|завтра|сегодня|сьогодні|day after tomorrow|tomorrow|today|(?:через|in)\s+\d+\s*\S+(?:\s+(?:и\s+|і\s+|and\s+)?\d+\s*(?:мин\S*|хв\S*|min\S*))?|(?:\b(?:в|о|at)\s+)?\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])|\b(?:в|о|at)\s+\d{1,2}(?:[:.]\d{2})?\b|\d{1,2}:\d{2}|\d{1,2}\.\d{1,2}(?:\.\d{2,4})?)", "", RegexOptions.IgnoreCase);
         return Regex.Replace(t, @"\s{2,}", " ").Trim(' ', ',', '.', '-');
     }
 
@@ -233,10 +267,7 @@ public sealed partial class CalendarService
         if (One(e, "STATUS") is { } st && st.Value.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase)) return;
         var title = One(e, "SUMMARY") is { } sum ? Unescape(sum.Value) : L.T("Событие");
         var link = CallLink(e.ToDictionary(p => p.Key, p => p.Value[0]));
-        // how long: DTEND, else DURATION, else a whole day for a day event
-        TimeSpan length = allDay ? TimeSpan.FromDays(1) : TimeSpan.Zero;
-        if (One(e, "DTEND") is { } de && ParseDate(de.Params, de.Value, out var end, out _, out _, out _) && end > start) length = end - start;
-        else if (One(e, "DURATION") is { } du) try { length = System.Xml.XmlConvert.ToTimeSpan(du.Value); } catch { /* not ISO 8601 */ }
+        var length = Length(e, start, allDay ? TimeSpan.FromDays(1) : TimeSpan.Zero);
         DateTime? End(DateTime s) => length > TimeSpan.Zero ? s + length : null;
 
         // the dates the series leaves out, and those that were moved or cancelled on their own
@@ -248,35 +279,42 @@ public sealed partial class CalendarService
         foreach (var o in moved)
             if (One(o, "RECURRENCE-ID") is { } rid && ParseDate(rid.Params, rid.Value, out var was, out _, out _, out _)) skip.Add(Minute(was));
 
-        if (One(e, "RRULE") is not { } rr || Recurrence.Parse(rr.Value, u => UntilToWall(u, zone)) is not { } rule)
-        {
-            if (start + (length > TimeSpan.Zero ? length : TimeSpan.Zero) >= from && start <= to) output.Add(new Event(title, start, allDay, false, link, End(start)));
-        }
+        // every start of the series once (the first, the rule's, RDATE's), less the ones left out (RFC 5545 3.8.5.1)
+        var starts = new SortedSet<DateTime>();
+        if (One(e, "RRULE") is not { } rr || Recurrence.Parse(rr.Value, u => UntilToWall(u, zone)) is not { } rule) starts.Add(start);
         else
-        {
-            // in the event's own clock, a day either side (the zones differ by hours), then each into local time
-            foreach (var occ in Recurrence.Expand(wall, rule, Wall(from.AddDays(-1), zone), Wall(to.AddDays(1), zone)))
-            {
-                var local = ToLocal(occ, zone);
-                if (local + length < from || local > to || skip.Contains(Minute(local))) continue;
-                output.Add(new Event(title, local, allDay, false, link, End(local)));
-            }
-        }
+            // in the event's own clock, a day either side (the zones differ by hours) and back by its length (a
+            // meeting of two weeks begun before the window is still on), then each into local time
+            foreach (var occ in Recurrence.Expand(wall, rule, Wall(from.AddDays(-1) - length, zone), Wall(to.AddDays(1), zone)))
+                starts.Add(ToLocal(occ, zone));
         if (e.TryGetValue("RDATE", out var rds))
             foreach (var (prms, value) in rds)
                 foreach (var v in value.Split(','))
-                    if (ParseDate(prms, v, out var rd, out _, out _, out _) && rd >= from && rd <= to && !skip.Contains(Minute(rd)))
-                        output.Add(new Event(title, rd, allDay, false, link, End(rd)));
+                    if (ParseDate(prms, v, out var rd, out _, out _, out _)) starts.Add(rd);
+        var seen = new HashSet<DateTime>();
+        foreach (var s in starts)
+            if (seen.Add(Minute(s)) && !skip.Contains(Minute(s)) && s + length >= from && s <= to)
+                output.Add(new Event(title, s, allDay, false, link, End(s)));
         // an occurrence moved to another time: there, with its own title if it has one; a cancelled one: nowhere
         foreach (var o in moved)
         {
             if (One(o, "STATUS") is { } os && os.Value.Equals("CANCELLED", StringComparison.OrdinalIgnoreCase)) continue;
             if (One(o, "DTSTART") is not { } ods || !ParseDate(ods.Params, ods.Value, out var at, out bool oAll, out _, out _)) continue;
-            var oLength = One(o, "DTEND") is { } ode && ParseDate(ode.Params, ode.Value, out var oEnd, out _, out _, out _) && oEnd > at ? oEnd - at : length;
+            var oLength = Length(o, at, length);   // its own DTEND or DURATION, else the series'
             if (at + oLength < from || at > to) continue;
             output.Add(new Event(One(o, "SUMMARY") is { } os2 ? Unescape(os2.Value) : title, at, oAll, false, CallLink(o.ToDictionary(p => p.Key, p => p.Value[0])) ?? link,
                                  oLength > TimeSpan.Zero ? at + oLength : null));
         }
+    }
+
+    /// <summary>How long an event lasts: DTEND, else DURATION, else the given length.</summary>
+    private static TimeSpan Length(Dictionary<string, List<(string Params, string Value)>> e, DateTime start, TimeSpan otherwise)
+    {
+        if (One(e, "DTEND") is { } de && ParseDate(de.Params, de.Value, out var end, out _, out _, out _) && end > start) return end - start;
+        if (One(e, "DURATION") is { } du)
+            try { return System.Xml.XmlConvert.ToTimeSpan(du.Value); }
+            catch (FormatException) { /* not ISO 8601: as if there were none */ }
+        return otherwise;
     }
 
     private static DateTime Minute(DateTime d) => new(d.Year, d.Month, d.Day, d.Hour, d.Minute, 0);

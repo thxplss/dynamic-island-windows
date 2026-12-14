@@ -710,7 +710,7 @@ public partial class MainWindow
 
     private static readonly (string Name, string About, string[] Ids)[] WidgetSets =
     [
-        (L.T("Мой день"), L.T("Время, погода, месяц, дела и музыка"), ["clock", "month", "todo", "music"]),
+        (L.T("Мой день"), L.T("Время, месяц, дела и музыка"), ["clock", "month", "todo", "music"]),
         (L.T("Работа"), L.T("Календарь, напоминания, заметки, таймер, фокус"), ["calendar", "reminders", "notes", "timer", "focus", "clipboard"]),
         (L.T("Компьютер"), L.T("Нагрузка, память, сеть и процессы"), ["system", "cpu", "gpu", "ram", "net", "top"]),
         (L.T("Спокойствие"), L.T("Фото, вода, дыхание, луна и солнце"), ["photos", "water", "breathe", "moon"]),

@@ -17,7 +17,7 @@ public static class HookRelay
     {
         string evt = args.Length > 1 && !args[1].StartsWith("--") ? args[1] : "Notification";
         int s = Array.IndexOf(args, "--src");
-        string src = s >= 0 && s + 1 < args.Length && args[s + 1] == "codex" ? "codex" : "claude";
+        string src = s >= 0 && s + 1 < args.Length && args[s + 1] is "codex" or "antigravity" ? args[s + 1] : "claude";
         bool permission = evt == "PermissionRequest";
         var stdout = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true };
         try
@@ -54,8 +54,10 @@ public static class HookRelay
             }
         }
         catch (Exception e) { Write(src, evt, e.GetType().Name + ": " + e.Message); }
-        // Codex wants JSON (not plain text) on stdout from a Stop hook
+        // Codex wants JSON (not plain text) on stdout from a Stop hook; Antigravity a decision ("continue" would keep
+        // the agent going: anything else lets it stop)
         if (src == "codex" && evt == "Stop") stdout.Write("{}");
+        if (src == "antigravity" && evt == "Stop") stdout.Write("{\"decision\":\"stop\"}");
         return 0;
     }
 

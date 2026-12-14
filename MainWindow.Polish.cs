@@ -190,7 +190,7 @@ public partial class MainWindow
         var ease = IslandEase();
         double peak = Enumerable.Range(1, 199).Max(i => ease.Ease(i / 200.0));
         Check($"the content's spring is the outline's (stiffness {_w.Stiffness:0}, damping {_w.Damping:0.0}): settles in {ease.Duration.TotalMilliseconds:0} ms, peak {peak:0.000}",
-              ease.Duration.TotalMilliseconds is > 200 and < 1000 && ease.Ease(0) == 0 && Math.Abs(ease.Ease(1) - 1) < 1e-9 && (_settings.Bouncy ? peak > 1.005 : peak < 1.002));
+              ease.Duration.TotalMilliseconds is > 200 and < 1000 && ease.Ease(0) == 0 && Math.Abs(ease.Ease(1) - 1) < 1e-9 && (!Services.Motion.Calm ? peak > 1.005 : peak < 1.002));
 
         _demoMedia = _demoMedia! with { IsPlaying = true }; UpdateMediaUi();
         TabHome.IsChecked = true; _pinnedOpen = true; Expand(); await Task.Delay(1300);

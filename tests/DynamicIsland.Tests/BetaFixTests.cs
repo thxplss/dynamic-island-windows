@@ -79,4 +79,71 @@ public class BetaFixTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    [Fact]
+    public void A_zip_never_opens_or_removes_a_part_file_it_did_not_make()
+    {
+        var root = NewDir();
+        try
+        {
+            var text = Path.Combine(root, "test.txt");
+            File.WriteAllText(text, "data");
+            var other = Path.Combine(root, "test.zip.part");
+            File.WriteAllText(other, "another archive being written");
+            var zip = FileDropActions.Zip([text]);
+            Assert.Equal("another archive being written", File.ReadAllText(other));
+            using var a = ZipFile.OpenRead(zip);
+            Assert.Single(a.Entries);
+
+            var locked = Path.Combine(root, "locked.txt");
+            File.WriteAllText(locked, "data");
+            using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.ThrowsAny<IOException>(() => FileDropActions.Zip([locked]));
+            Assert.Equal("another archive being written", File.ReadAllText(other));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void A_paused_download_is_not_finished_and_a_stranger_is_not_it()   // AT-16
+    {
+        var root = NewDir();
+        try
+        {
+            var w = new DownloadWatcher(root);
+            var done = new List<string>();
+            w.Completed += done.Add;
+            var a = Path.Combine(root, "A.part");
+            File.WriteAllText(a, "half");
+            w.Poll();
+            File.SetLastWriteTime(a, DateTime.Now.AddMinutes(-3));
+            File.WriteAllText(Path.Combine(root, "unrelated.txt"), "x");
+            w.Poll();
+            Assert.Empty(done);
+
+            var b = Path.Combine(root, "B.part");
+            File.WriteAllText(b, "all");
+            w.Poll();
+            File.Move(b, Path.Combine(root, "B"));
+            w.Poll();
+            Assert.Equal([Path.Combine(root, "B")], done);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Two_empty_folders_of_one_name_stay_two_folders()
+    {
+        var root = NewDir();
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "a", "empty"));
+            Directory.CreateDirectory(Path.Combine(root, "b", "empty"));
+            var zip = FileDropActions.Zip([Path.Combine(root, "a", "empty"), Path.Combine(root, "b", "empty")]);
+            using var a = ZipFile.OpenRead(zip);
+            Assert.Equal(["empty (2)/", "empty/"], a.Entries.Select(e => e.FullName).Order());
+            Assert.All(a.Entries, e => Assert.Equal("", e.Name));
+        }
+        finally { Directory.Delete(root, true); }
+    }
 }

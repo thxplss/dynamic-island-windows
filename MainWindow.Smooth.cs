@@ -26,6 +26,8 @@ public partial class MainWindow
     }
     private DateTime _morphSince;
     private static bool TestNoGates;
+    /// <summary>Frames the island has drawn (at rest it draws none).</summary>
+    private long _islandFrames;
 
     /// <summary>
     /// A drag of the island whose mouse-up never came (another window took the mouse, the island hid mid-drag): it
@@ -37,8 +39,7 @@ public partial class MainWindow
         Log.Write("island: a drag lost its mouse-up, ended");
         _dragging = false;
         _pressed = false;
-        _px.Stiffness = _py.Stiffness = 560;
-        _px.Damping = _py.Damping = 38;
+        _px.Use(MotionSpec.Glide); _py.Use(MotionSpec.Glide);
         _skew.Target = 0;
         _sx.Target = _sy.Target = 1;
         if (Island.IsMouseCaptured) Island.ReleaseMouseCapture();
