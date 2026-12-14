@@ -11,7 +11,8 @@ namespace DynamicIsland.Services;
 public static class Recurrence
 {
     public sealed record Rule(string Freq, int Interval, int Count, DateTime? Until,
-        IReadOnlyList<(int Ord, DayOfWeek Day)> ByDay, IReadOnlyList<int> ByMonthDay, IReadOnlyList<int> ByMonth, IReadOnlyList<int> BySetPos);
+        IReadOnlyList<(int Ord, DayOfWeek Day)> ByDay, IReadOnlyList<int> ByMonthDay, IReadOnlyList<int> ByMonth, IReadOnlyList<int> BySetPos,
+        DayOfWeek WeekStart = DayOfWeek.Monday);
 
     /// <summary>The rule from "FREQ=MONTHLY;BYDAY=1MO;COUNT=4"; untilToWall turns UNTIL into the event's wall time. Null: no repeat it knows.</summary>
     public static Rule? Parse(string rrule, Func<string, DateTime?> untilToWall)
@@ -31,7 +32,9 @@ public static class Recurrence
             byDay.Add((ord, day));
         }
         static List<int> Ints(string? s) => (s ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x.Trim(), out var v) ? v : 0).Where(v => v != 0).ToList();
-        return new Rule(freq, interval, count, until, byDay, Ints(p.GetValueOrDefault("BYMONTHDAY")), Ints(p.GetValueOrDefault("BYMONTH")), Ints(p.GetValueOrDefault("BYSETPOS")));
+        // WKST: where a week begins; it decides which weeks an every-other-week series skips
+        var weekStart = DayOf(p.GetValueOrDefault("WKST", "MO")) ?? DayOfWeek.Monday;
+        return new Rule(freq, interval, count, until, byDay, Ints(p.GetValueOrDefault("BYMONTHDAY")), Ints(p.GetValueOrDefault("BYMONTH")), Ints(p.GetValueOrDefault("BYSETPOS")), weekStart);
     }
 
     public static DayOfWeek? DayOf(string d) => d.ToUpperInvariant() switch
@@ -67,7 +70,7 @@ public static class Recurrence
         }
     }
 
-    private static DateTime Monday(DateTime d) => d.Date.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+    private static DateTime WeekOf(DateTime d, DayOfWeek weekStart) => d.Date.AddDays(-(((int)d.DayOfWeek - (int)weekStart + 7) % 7));
 
     private static long PeriodsBefore(DateTime start, Rule r, DateTime from)
     {
@@ -75,7 +78,7 @@ public static class Recurrence
         return r.Freq switch
         {
             "DAILY" => (long)(from.Date - start.Date).TotalDays / r.Interval,
-            "WEEKLY" => (long)((Monday(from) - Monday(start)).TotalDays / 7) / r.Interval,
+            "WEEKLY" => (long)((WeekOf(from, r.WeekStart) - WeekOf(start, r.WeekStart)).TotalDays / 7) / r.Interval,
             "MONTHLY" => ((from.Year - start.Year) * 12L + from.Month - start.Month) / r.Interval,
             _ => (long)(from.Year - start.Year) / r.Interval,
         };
@@ -97,10 +100,10 @@ public static class Recurrence
             }
             case "WEEKLY":
             {
-                first = Monday(start).AddDays(7 * k * r.Interval);
+                first = WeekOf(start, r.WeekStart).AddDays(7 * k * r.Interval);
                 List<DayOfWeek> wanted = r.ByDay.Count > 0 ? r.ByDay.Select(b => b.Day).Distinct().ToList() : [start.DayOfWeek];
                 var weekStart = first;
-                days = wanted.Select(d => weekStart.AddDays(((int)d + 6) % 7)).Where(d => MonthOk(d, r)).OrderBy(d => d).ToList();
+                days = wanted.Select(d => weekStart.AddDays(((int)d - (int)r.WeekStart + 7) % 7)).Where(d => MonthOk(d, r)).OrderBy(d => d).ToList();
                 break;
             }
             case "MONTHLY":
@@ -113,7 +116,15 @@ public static class Recurrence
             {
                 int year = start.Year + (int)(k * r.Interval);
                 first = new DateTime(year, 1, 1);
-                List<int> months = r.ByMonth.Count > 0 ? r.ByMonth.Where(m => m is >= 1 and <= 12).Distinct().OrderBy(m => m).ToList() : [start.Month];
+                // BYDAY alone spans the whole year, as RFC 5545 has it: "BYDAY=MO" is every Monday, "20MO" the year's 20th
+                if (r.ByDay.Count > 0 && r.ByMonth.Count == 0 && r.ByMonthDay.Count == 0)
+                {
+                    days = Weekdays(first, DateTime.IsLeapYear(year) ? 366 : 365, r.ByDay);
+                    break;
+                }
+                // BYMONTHDAY without BYMONTH is that day of every month of the year ("12" — the 12th of each)
+                List<int> months = r.ByMonth.Count > 0 ? r.ByMonth.Where(m => m is >= 1 and <= 12).Distinct().OrderBy(m => m).ToList()
+                                 : r.ByMonthDay.Count > 0 ? [.. Enumerable.Range(1, 12)] : [start.Month];
                 days = months.SelectMany(m => InMonth(new DateTime(year, m, 1), r, start.Day)).ToList();
                 break;
             }
@@ -140,17 +151,24 @@ public static class Recurrence
         var byMonthDay = r.ByMonthDay.Select(md => md > 0 ? md : dim + md + 1).Where(d => d >= 1 && d <= dim).Select(d => first.AddDays(d - 1)).ToList();
         if (r.ByDay.Count > 0)
         {
-            var picked = new List<DateTime>();
-            foreach (var (ord, dow) in r.ByDay)
-            {
-                var all = Enumerable.Range(0, dim).Select(i => first.AddDays(i)).Where(d => d.DayOfWeek == dow).ToList();
-                if (ord == 0) picked.AddRange(all);
-                else if (ord > 0 && ord <= all.Count) picked.Add(all[ord - 1]);
-                else if (ord < 0 && -ord <= all.Count) picked.Add(all[all.Count + ord]);
-            }
+            var picked = Weekdays(first, dim, r.ByDay);
             return r.ByMonthDay.Count > 0 ? picked.Intersect(byMonthDay).ToList() : picked;
         }
         if (r.ByMonthDay.Count > 0) return byMonthDay;
         return startDay <= dim ? [first.AddDays(startDay - 1)] : [];   // the 31st in a month of 30: none that month
+    }
+
+    /// <summary>The days BYDAY picks among the given ones from first: every Monday ("MO"), the first ("1MO"), the last ("-1MO").</summary>
+    private static List<DateTime> Weekdays(DateTime first, int length, IReadOnlyList<(int Ord, DayOfWeek Day)> byDay)
+    {
+        var picked = new List<DateTime>();
+        foreach (var (ord, dow) in byDay)
+        {
+            var all = Enumerable.Range(0, length).Select(i => first.AddDays(i)).Where(d => d.DayOfWeek == dow).ToList();
+            if (ord == 0) picked.AddRange(all);
+            else if (ord > 0 && ord <= all.Count) picked.Add(all[ord - 1]);
+            else if (ord < 0 && -ord <= all.Count) picked.Add(all[all.Count + ord]);
+        }
+        return picked;
     }
 }

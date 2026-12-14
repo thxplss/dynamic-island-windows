@@ -307,6 +307,18 @@ public partial class MainWindow
         return new Border { Style = (Style)FindResource("Tile"), Margin = new Thickness(0, 0, 0, 10), Child = stack };
     }
 
+    /// <summary>Into the Atelier from Settings: every part of the island, changed right on it.</summary>
+    private UIElement AtelierButton()
+    {
+        var go = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Ателье: настроить прямо на острове"), Padding = new Thickness(14, 7, 14, 7), HorizontalAlignment = HorizontalAlignment.Left };
+        go.Click += (_, _) => EnterAtelier("pill");
+        return new StackPanel
+        {
+            Margin = new Thickness(0, 6, 0, 0),
+            Children = { go, SettingsHint(L.T("Часы, обложка, пилюля, персонаж, значки вкладок и плитки — всё меняется сразу, Ctrl+Z отменяет. Alt+клик по любой части острова открывает Ателье на ней.")) },
+        };
+    }
+
     private TextBlock SettingsHint(string text) => new() { Style = (Style)FindResource("Muted"), Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
 
     /// <summary>A row of choices: a name on the left, segments on the right.</summary>
@@ -318,13 +330,22 @@ public partial class MainWindow
         DockPanel.SetDock(name, Dock.Left);
         row.Children.Add(name);
         var chips = new WrapPanel();
+        bool syncing = false;
         foreach (var (id, text) in options)
         {
-            var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = group, Content = text, IsChecked = get() == id, Margin = new Thickness(0, 0, 4, 4) };
-            chip.Checked += (_, _) => { set(id); _settings.Save(); OnTick(); UpdatePillRight(); };
+            var chip = new RadioButton { Style = (Style)FindResource("Segment"), GroupName = group, Content = text, IsChecked = get() == id, Margin = new Thickness(0, 0, 4, 4), Tag = id };
+            chip.Checked += (_, _) => { if (syncing) return; set(id); _settings.Save(); OnTick(); UpdatePillRight(); };
             chips.Children.Add(chip);
         }
         row.Children.Add(chips);
+        // shown again: what was changed elsewhere meanwhile (the Atelier) is what it shows
+        row.IsVisibleChanged += (_, _) =>
+        {
+            if (!row.IsVisible) return;
+            syncing = true;
+            foreach (RadioButton chip in chips.Children) chip.IsChecked = (string)chip.Tag == get();
+            syncing = false;
+        };
         return row;
     }
 
@@ -332,6 +353,7 @@ public partial class MainWindow
     {
         var slider = new Views.Scrubber { Label = label, Format = v => show((int)Math.Round(v)), Minimum = min, Maximum = max, Step = step, Value = Math.Clamp(get(), min, max), Margin = new Thickness(0, 0, 0, 8) };
         slider.ValueChanged += (_, e) => { set((int)Math.Round(e.NewValue)); _settings.SaveSoon(); ApplyLook(); };
+        slider.IsVisibleChanged += (_, _) => { if (slider.IsVisible) slider.Value = Math.Clamp(get(), min, max); };
         return slider;
     }
 
@@ -339,6 +361,7 @@ public partial class MainWindow
     {
         var c = new CheckBox { Style = (Style)FindResource("Switch"), Content = text, IsChecked = get() };
         c.Click += (_, _) => { set(c.IsChecked == true); _settings.Save(); ApplyLook(); OnTick(); };
+        c.IsVisibleChanged += (_, _) => { if (c.IsVisible) c.IsChecked = get(); };
         return c;
     }
 
@@ -357,9 +380,11 @@ public partial class MainWindow
         LookHost.Children.Add(SettingsTile(L.T("ФОРМА И ВИД"),
             SettingsSlider(L.T("Скругление углов"), 0, 100, 5, () => _settings.Roundness, v => _settings.Roundness = v, v => v + "%"),
             SettingsSlider(L.T("Прозрачность в покое"), 30, 100, 5, () => _settings.IdleOpacity, v => _settings.IdleOpacity = v, v => v >= 100 ? L.T("нет") : v + "%"),
+            SettingsSwitch(L.T("Ночью тише: остров приглушён, звуки негромкие (23:00–7:00)"), () => _settings.NightDim, v => { _settings.NightDim = v; _idleDim = null; }),
             SettingsSwitch(L.T("Тень под островом"), () => _settings.ShowShadow, v => _settings.ShowShadow = v),
             SettingsSwitch(L.T("Кнопка меню ☰ в заголовке острова"), () => _settings.MenuButton, v => _settings.MenuButton = v),
-            SettingsChoice(L.T("Шрифт"), "IslandFont", fonts, () => _settings.Font, v => { _settings.Font = v; ApplyLook(); })));
+            SettingsChoice(L.T("Шрифт"), "IslandFont", fonts, () => _settings.Font, v => { _settings.Font = v; ApplyLook(); }),
+            AtelierButton()));
 
         // Island: the pill and its clock
         var size = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Изменить размер прямо на острове"), Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0) };
@@ -374,7 +399,7 @@ public partial class MainWindow
         IslandTopHost.Children.Add(SettingsTile(L.T("ПИЛЮЛЯ"),
             SettingsHint(L.T("Свёрнутый остров можно тянуть за край: вправо — шире, вниз — крупнее. То же — правым кликом по острову.")),
             buttons,
-            SettingsChoice(L.T("В центре"), "PillClock", [("time", L.T("Время")), ("timedate", L.T("Время и дата")), ("date", L.T("Дата"))], () => _settings.PillClock, v => _settings.PillClock = v),
+            SettingsChoice(L.T("В центре"), "PillClock", [("time", L.T("Время")), ("timedate", L.T("Время и дата")), ("date", L.T("Дата")), ("custom", L.T("Свой формат"))], () => _settings.PillClock, v => _settings.PillClock = v),
             SettingsChoice(L.T("Справа"), "PillRight", right.ToArray(), () => _settings.PillRight, v => _settings.PillRight = v),
             SettingsChoice(L.T("Мышь"), "PillMouse", [("always", L.T("Всегда")), ("low", L.T("Когда мало")), ("off", L.T("Нет"))],
                 () => _settings.PillMouse, v => { _settings.PillMouse = v; ApplyMouseSetting(); }),
@@ -418,6 +443,26 @@ public partial class MainWindow
         SoundHost.Children.Add(SettingsTile(L.T("ЗВУК"),
             SettingsSwitch(L.T("Звук таймера и напоминаний"), () => _settings.Sounds, v => _settings.Sounds = v),
             SettingsHint(L.T("Будильник звенит всегда, даже когда звуки выключены."))));
+        SoundHost.Children.Add(SettingsTile(L.T("ВСПЫШКА"),
+            SettingsSwitch(L.T("Край острова вспыхивает цветом приложения"), () => _settings.NotifyFlash, v => _settings.NotifyFlash = v),
+            SettingsHint(L.T("Сообщение из Telegram подсветит край голубым, из Discord — фиолетовым."))));
+        SoundHost.Children.Add(NotifyRulesTile());
+
+        // Behaviour: the gestures, next to how soon it opens under the cursor
+        if (TileOf(HoverDelayHost) is { Parent: Panel behaviour } hoverTile)
+            behaviour.Children.Insert(behaviour.Children.IndexOf(hoverTile) + 1, SettingsTile(L.T("ЖЕСТЫ"),
+                SettingsHint(L.T("Что делает остров по колёсику, двойному клику и средней кнопке мыши.")),
+                SettingsChoice(L.T("Колёсико"), "WheelAction", WheelActions(), () => _settings.WheelAction, v => _settings.WheelAction = v),
+                SettingsChoice(L.T("Двойной клик"), "DoubleClickAction", GestureActions(), () => _settings.DoubleClickAction, v => _settings.DoubleClickAction = v),
+                SettingsChoice(L.T("Средний клик"), "MiddleClickAction", GestureActions(), () => _settings.MiddleClickAction, v => _settings.MiddleClickAction = v),
+                SettingsHint(L.T("Колёсико и двойной клик — по свёрнутому острову. С двойным кликом одиночный раскрывает остров на долю секунды позже."))));
+
+        // Actions: the layout fix, after the keys
+        if (TileOf(OpenHotkeyBox) is { Parent: Panel actionsHost } keysTile)
+            actionsHost.Children.Insert(actionsHost.Children.IndexOf(keysTile) + 1, LayoutFixTile());
+
+        // Notifications: the morning card and the evening alarm, after the sound
+        SoundHost.Children.Add(DayTile());
     }
 
     // ================================================================ shape, shadow, font, clock, hover
@@ -440,9 +485,10 @@ public partial class MainWindow
         UpdateShape(false);     // the corners
         CaptureFrost();         // …and the glass cut to them
         _idleDim = null;        // the idle transparency is worked out again on the next tick
+        ApplyAtelier();
     }
 
-    private bool? _idleDim;
+    private double? _idleDim;
 
     /// <summary>
     /// Every 250 ms: the folded island turns a little see-through while the cursor is away from it (if the
@@ -451,11 +497,14 @@ public partial class MainWindow
     private void UpdateIdleDim()
     {
         if (_hidden || _fullscreenHidden) { _idleDim = null; return; }
-        bool dim = _settings.IdleOpacity < 100 && _mode == Mode.Compact && !Island.IsMouseOver && !_editMode && !_dragging
+        int idle = Math.Clamp(_settings.IdleOpacity, 30, 100);
+        if (QuietNight) idle = Math.Min(idle, 45);   // night: dimmer still
+        bool dim = idle < 100 && _mode == Mode.Compact && !Island.IsMouseOver && !_editMode && !_dragging
                    && _reach.Target < 0.02 && !_recording.IsRecording && _demoMedia == null;
-        if (dim == _idleDim) return;
-        _idleDim = dim;
-        Fade(Island, dim ? Math.Clamp(_settings.IdleOpacity, 30, 100) / 100.0 : 1, dim ? 600 : 160, dim ? 900 : 0);
+        double to = dim ? idle / 100.0 : 1;
+        if (to == _idleDim) return;
+        _idleDim = to;
+        Fade(Island, to, dim ? 600 : 160, dim ? 900 : 0);
     }
 
     // ================================================================ what the idle pill shows
@@ -471,6 +520,7 @@ public partial class MainWindow
         {
             "timedate" => $"{time} · {now.ToString("ddd d", culture)}",
             "date" => now.ToString("ddd, d MMM", culture),
+            "custom" => OwnClockText(now, culture, time) ?? time,
             _ => time,
         };
     }
@@ -571,7 +621,7 @@ public partial class MainWindow
 
     private void UpdatePillRight()
     {
-        bool playing = _lastMedia?.IsPlaying == true;
+        bool playing = MusicOn;
         if (_settings.PillRight == "status") UpdatePillStatus(playing);
         else if (_pillStatus != null) { _pillStatus.Visibility = Visibility.Collapsed; _pillStatusKey = ""; }
         int battery = _settings.PillRight == "battery" ? (_demoMedia != null ? 87 : BatteryPercent()) : -1;

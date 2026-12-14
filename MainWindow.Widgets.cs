@@ -922,7 +922,6 @@ public partial class MainWindow
         _widgetTicks++;
         SampleNet();
         if (_widgetTicks % 5 == 0) foreach (var w in _widgets.Values) w.EnsureOwned();
-        VizControl();
         LyricsControl();
         // a live-wallpaper program started or quit: the picture behind the widgets is (no longer) the wallpaper
         if (_widgetTicks % 15 == 0 && _wallpaper.Override == null && WallpaperService.DetectLiveWallpaper() != _wallpaper.LiveWallpaper) _wallpaper.Rebuild();
@@ -950,7 +949,7 @@ public partial class MainWindow
 
     private void SampleNet()
     {
-        if (!_widgets.ContainsKey("net") && !_widgets.ContainsKey("system") && !_openWidgets.ContainsKey("system") && _galleryUpdaters.Count == 0) return;
+        if (!_widgets.ContainsKey("net") && !_widgets.ContainsKey("system") && !_openWidgets.ContainsKey("system") && _galleryUpdaters.Count == 0 && !PillWants("net")) return;
         long down = 0, up = 0;
         try
         {
@@ -1192,7 +1191,7 @@ public partial class MainWindow
         ring.Children.Add(mainIcon);
         ring.Background = Brushes.Transparent;
         ring.Cursor = Cursors.Hand;
-        ring.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (_widgetsEditing) return; if (_timer.Running) _timer.Pause(); else if (_timer.Active) _timer.Start(); else StartQuickTimer(TimeSpan.FromMinutes(5)); };
+        ring.MouseLeftButtonUp += (_, e) => { e.Handled = true; if (_widgetsEditing) return; if (_timer.Running) _timer.Pause(); else if (_timer.Active) { _timer.Start(); PomodoroFocusOn(); } else StartQuickTimer(TimeSpan.FromMinutes(5)); };
         var display = W("", 24, FontWeights.Light, null, big: true); display.HorizontalAlignment = HorizontalAlignment.Right; display.VerticalAlignment = VerticalAlignment.Top; display.Margin = new Thickness(0, 14, 0, 0);
         var quick = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
         foreach (var m in new[] { 5, 10, 25 }) quick.Children.Add(Pill(m.ToString(), () => StartQuickTimer(TimeSpan.FromMinutes(m)), null, 36, 28));

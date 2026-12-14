@@ -20,7 +20,7 @@ public partial class MainWindow
 {
     /// <summary>Demo pictures: two apps, so the switcher shows.</summary>
     private IReadOnlyList<(string AppId, string Name, bool Playing)> MediaSessions() =>
-        Settings.ReadOnly ? [("Spotify.exe", "Spotify", true), ("chrome", "Chrome", false)] : _media.Sessions();
+        Settings.ReadOnly ? [("Spotify", "Spotify", true), ("chrome", "Chrome", false)] : _media.Sessions();
 
     private Action MusicWidget(Grid body, Border wash)
     {

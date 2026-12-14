@@ -29,6 +29,8 @@ public partial class MainWindow
             };
             b.Click += (_, _) =>
             {
+                if (!MayReplaceTimer(TimerKind.Timer)) return;
+                PomodoroFocusOff();
                 _timer.SetKind(TimerKind.Timer);
                 _timer.SetDuration(TimeSpan.FromMinutes(m));
                 TimerMinutesBox.Text = m.ToString();
@@ -69,9 +71,9 @@ public partial class MainWindow
 
     private void UpdateTimerPage()
     {
-        TimerBig.Text = _timer.Display;
+        SetRolling(TimerBig, _timer.Display, roll: _mode == Mode.Expanded && TabTimer.IsChecked == true);
         TimerPhase.Text = _timer.Phase;
-        TimerRing.Data = _timer.Progress > 0 ? RingGeometry(132, 7, _timer.Progress) : null;
+        SetRing(TimerRing, _timerRingAt, 132, 7, _timer.Progress, glide: _mode == Mode.Expanded && TabTimer.IsChecked == true);
         TimerRing.Stroke = (Brush)FindResource(_timer.Kind == TimerKind.Pomodoro && !_timer.PomodoroWork ? "AccentBlue" : "Accent");
         TimerStartButton.Content = _timer.Running ? L.T("Пауза") : _timer.Active ? L.T("Продолжить") : L.T("Старт");
     }
@@ -86,19 +88,30 @@ public partial class MainWindow
             _timer.SetDuration(TimeSpan.FromMinutes(m));
         }
         _timer.Start();
-        if (_timer.Kind == TimerKind.Pomodoro && _timer.PomodoroWork && _settings.PomodoroFocus && !FocusMode.IsOn)
-        {
-            FocusMode.Start(_timer.Remaining);
-            _focusByPomodoro = true;
-        }
+        PomodoroFocusOn();
         UpdateTimerPage();
     }
 
     private void TimerReset_Click(object sender, RoutedEventArgs e)
     {
         _timer.Reset();
-        if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
+        PomodoroFocusOff();
         UpdateTimerPage();
+    }
+
+    /// <summary>A pomodoro's work goes on (from the island, a widget, anywhere): "Do not disturb" with it, if asked for.</summary>
+    private void PomodoroFocusOn()
+    {
+        if (_timer.Kind != TimerKind.Pomodoro || !_timer.Running || !_timer.PomodoroWork || !_settings.PomodoroFocus || FocusMode.IsOn) return;
+        FocusMode.Start(_timer.Remaining);
+        _focusByPomodoro = true;
+    }
+
+    private void PomodoroFocusOff()
+    {
+        if (!_focusByPomodoro) return;
+        FocusMode.End();
+        _focusByPomodoro = false;
     }
 
     private void TimerMinutesBox_KeyDown(object sender, KeyEventArgs e)
@@ -388,7 +401,9 @@ public partial class MainWindow
                 var ev = e;
                 del.Click += (_, _) =>
                 {
-                    _settings.Reminders.RemoveAll(r => r.Title == ev.Title && r.When == ev.Start);
+                    // just this one: two reminders of one title and time are two (added twice on purpose or not)
+                    int at = _settings.Reminders.FindIndex(r => r.Title == ev.Title && r.When == ev.Start);
+                    if (at >= 0) _settings.Reminders.RemoveAt(at);
                     _settings.Save();
                     RenderCalendar();
                 };
@@ -433,11 +448,13 @@ public partial class MainWindow
             return;
         }
         _settings.Reminders.Add(new Reminder { Title = title, When = when.Value });
-        _settings.Save();
+        bool saved = _settings.Save();
         ReminderTitleBox.Clear();
         ReminderWhenBox.Clear();
-        ReminderHint.Text = L.T("Напомню ") + when.Value.ToString(L.T("dd.MM в HH:mm"));
-        ReminderHint.SetResourceReference(TextBlock.ForegroundProperty, "Fg2");
+        // kept in memory and tried again either way; said, so nobody counts on a reminder that may not outlive a restart
+        ReminderHint.Text = saved ? L.T("Напомню ") + when.Value.ToString(L.T("dd.MM в HH:mm"))
+            : L.F("Напомню {0}, но файл настроек сейчас занят другой программой — сохраню, как только освободится", when.Value.ToString(L.T("dd.MM в HH:mm")));
+        ReminderHint.SetResourceReference(TextBlock.ForegroundProperty, saved ? "Fg2" : "Danger");
         Keyboard.ClearFocus();
         RenderCalendar();
     }
@@ -462,7 +479,8 @@ public partial class MainWindow
 
     private void Island_DragEnter(object sender, DragEventArgs e)
     {
-        if (_draggingOut || !e.Data.GetDataPresent(DataFormats.FileDrop) || _mode == Mode.Claude) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
+        // while an archive is being made the zone is busy: a second drop would wipe its progress and its ending
+        if (_draggingOut || _dropWorking || !e.Data.GetDataPresent(DataFormats.FileDrop) || _mode == Mode.Claude) { e.Effects = DragDropEffects.None; e.Handled = true; return; }
         e.Effects = DragDropEffects.Copy;
         e.Handled = true;
         if (_mode == Mode.Expanded && HomeApps.IsVisible) { e.Effects = DragDropEffects.Link; return; }   // pin to the apps row
@@ -495,7 +513,7 @@ public partial class MainWindow
 
     private void Island_Drop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
+        if (_dropWorking || e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
         e.Handled = true;
         if (_mode == Mode.Expanded && HomeApps.IsVisible)
         {
@@ -572,17 +590,20 @@ public partial class MainWindow
         _dropWorking = true;
         DropActions.Visibility = Visibility.Collapsed;
         MorphTo(TargetSize(Mode.Drop));
-        long total = await Task.Run(() => FileDropActions.SizeOf(files));
-        DropTitle.Text = working;
-        DropSubtitle.Text = L.F("{0} из {1}", DownloadWatcher.FormatBytes(0), DownloadWatcher.FormatBytes(total));
-        DropCoreView.Begin();
-        var progress = new Progress<double>(p =>
-        {
-            DropCoreView.SetProgress(p);
-            DropSubtitle.Text = L.F("{0} из {1}", DownloadWatcher.FormatBytes(p * total), DownloadWatcher.FormatBytes(total));
-        });
         string result;
-        try { result = await Task.Run(() => work(progress)); }
+        try
+        {
+            long total = await Task.Run(() => FileDropActions.SizeOf(files));   // a file gone meanwhile throws here too
+            DropTitle.Text = working;
+            DropSubtitle.Text = L.F("{0} из {1}", DownloadWatcher.FormatBytes(0), DownloadWatcher.FormatBytes(total));
+            DropCoreView.Begin();
+            var progress = new Progress<double>(p =>
+            {
+                DropCoreView.SetProgress(p);
+                DropSubtitle.Text = L.F("{0} из {1}", DownloadWatcher.FormatBytes(p * total), DownloadWatcher.FormatBytes(total));
+            });
+            result = await Task.Run(() => work(progress));
+        }
         catch (Exception ex)
         {
             Log.Write("drop action: " + ex);
@@ -599,7 +620,8 @@ public partial class MainWindow
             DropSubtitle.Text = Path.GetFileName(result) + " · " + DownloadWatcher.FormatBytes(File.Exists(result) ? new FileInfo(result).Length : 0);
             full.TrySetResult();
         });
-        await full.Task;
+        // the circle tells when it is full; if it was reset meanwhile (the island closed) it never will
+        await Task.WhenAny(full.Task, Task.Delay(3000));
         await Task.Delay(1400);   // the green and the check, then the notice with the file
         _dropWorking = false;
         Done(doneTitle, null, result);

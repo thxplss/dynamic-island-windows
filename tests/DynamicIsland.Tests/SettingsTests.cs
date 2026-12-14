@@ -19,9 +19,36 @@ public class SettingsTests : IDisposable
 
     public void Dispose()
     {
+        Settings.Untouchable = false;
         Settings.FilePath = _was;
         Log.FilePath = _logWas;
         try { Directory.Delete(_dir, true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public void AFileHeldAtStartIsNeverWrittenOverWithDefaults()
+    {
+        var mine = new Settings { Font = "Одесса" };
+        mine.Reminders.Add(new Reminder { Title = "Позвонить", When = new DateTime(2030, 1, 1, 9, 0, 0) });
+        mine.Save();
+        Settings fresh;
+        using (new FileStream(Settings.FilePath, FileMode.Open, FileAccess.Read, FileShare.None)) fresh = Settings.Load();
+        Assert.Empty(fresh.Reminders);
+        Assert.False(fresh.Save());   // on exit, as the app does
+        var back = Settings.Load();
+        Assert.Equal("Одесса", back.Font);
+        Assert.Single(back.Reminders);
+    }
+
+    [Fact]
+    public void ASaveThatFailsSaysSoAndIsWrittenOnceTheFileIsFree()
+    {
+        var s = new Settings { Font = "Lviv" };
+        s.Save();
+        s.Reminders.Add(new Reminder { Title = "Позвонить", When = new DateTime(2030, 1, 1, 9, 0, 0) });
+        using (new FileStream(Settings.FilePath, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.False(s.Save());
+        s.Flush();
+        Assert.Single(Settings.Load().Reminders);
     }
 
     [Fact]

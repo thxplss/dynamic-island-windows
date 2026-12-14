@@ -128,8 +128,9 @@ public partial class MainWindow
         Log.Write("taskbar blink: " + name);
         if (FocusMode.IsOn) return;
         var app = ProgressWatcher.Friendly(name);
-        WhenNotTyping(() => ShowToast("", app, L.T("Новое сообщение"), () => Native.SetForegroundWindow(window),
-            new SolidColorBrush(Color.FromRgb(0x2A, 0xAB, 0xEE)), ms: 4500, keep: true));
+        var color = AppColor(app + " " + name, null);
+        WhenNotTyping(() => { FlashEdge(color); ShowToast("", app, L.T("Новое сообщение"), () => Native.SetForegroundWindow(window),
+            new SolidColorBrush(color), ms: 4500, keep: true); });
     }
 
     // ------------------------------------------------------------------ the monitor the mouse is on

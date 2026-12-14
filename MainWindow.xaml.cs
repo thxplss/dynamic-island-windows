@@ -34,15 +34,13 @@ public partial class MainWindow : Window
     internal bool IsSecond { get; }
     private readonly Random _rng = new();
 
-    // size morph: slightly underdamped = soft liquid overshoot
-    private readonly Spring _w = new(200) { Stiffness = 340, Damping = 31 };
-    private readonly Spring _h = new(CompactHeight) { Stiffness = 340, Damping = 31 };
-    private readonly Spring _y = new(0) { Stiffness = 300, Damping = 24 };
-    /// <summary>
-    /// The press (Morph island: 520 / 18). In hundredths — 100 is full size — because Spring settles within
-    /// 0.15 of its target, which on a plain 0…1 scale would end the dip before it is seen.
-    /// </summary>
-    private readonly Spring _press = new(100) { Stiffness = 520, Damping = 18 };
+    // the outline: width, height, corner radius (each its own spring, see MotionSpec), and how far it is lifted away
+    private readonly Spring _w = new(200, MotionSpec.Width);
+    private readonly Spring _h = new(CompactHeight, MotionSpec.Height);
+    private readonly Spring _r = new(CompactHeight / 2, MotionSpec.Corner);
+    private readonly Spring _y = new(0, MotionSpec.Lift);
+    /// <summary>The press (Morph island: 520 / 18), in hundredths: 100 is full size.</summary>
+    private readonly Spring _press = new(100, MotionSpec.Press);
     private bool _hShrinking;
     private bool _rendering;
     private TimeSpan _lastFrame;
@@ -72,6 +70,14 @@ public partial class MainWindow : Window
         Closed += (_, _) => { if (_rendering) { _rendering = false; CompositionTarget.Rendering -= OnRendering; Ambient.MoveEnded(); } };
         if (second && Application.Current.MainWindow is MainWindow first) { _timer = first._timer; _apps = first._apps; }
         InitializeComponent();
+        ApplyMotionLevel();
+#if DEBUG
+        int filmStart = Array.IndexOf(args, "--film-start");
+        if (filmStart >= 0) FilmStart(args.ElementAtOrDefault(filmStart + 1) ?? System.IO.Path.GetTempPath());
+#endif
+        _composed = ComposedWanted(args);
+        if (_composed) UseComposedWindow();
+        _hitPoll.Tick += (_, _) => PollClickThrough();
         HomeMissed.Resized += RefitIsland;
         _shrinkTimer.Tick += (_, _) => ShrinkNow();
         // Esc folds the open island (when nothing inside used the key first, e.g. the app search)
@@ -103,7 +109,12 @@ public partial class MainWindow : Window
         }));
         // menus are glass where Windows can blur (and the person hasn't turned transparency off)
         Application.Current.Resources["MenuBg"] = new SolidColorBrush(MenuGlass ? Color.FromArgb(0xA8, 0x1E, 0x1E, 0x24) : Color.FromArgb(0xF2, 0x1E, 0x1E, 0x22));
-        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((m, _) => { if (IsMine(m)) _menusOpen = Math.Max(0, _menusOpen - 1); }));
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((m, _) =>
+        {
+            if (!IsMine(m)) return;
+            _menusOpen = Math.Max(0, _menusOpen - 1);
+            if (_menusOpen == 0 && _mode == Mode.Expanded && !CursorOnIsland()) _collapseDelay.Start();   // closed away from the island: it folds as on leaving
+        }));
 
         if (IsSecond) { Karaoke.MaxFps = 20; Character.MusicFps = 15; }   // the one you are not looking at: a gentler pace
         PlaceWindow();
@@ -150,8 +161,8 @@ public partial class MainWindow : Window
         int promo = Array.IndexOf(args, "--promo");
         int review = Array.IndexOf(args, "--review");
         int live = Array.IndexOf(args, "--live-demo");
-        int tiktok = Array.IndexOf(args, "--tiktok"), tiktokScreen = Array.IndexOf(args, "--tiktok-screen");
-        if (snap >= 0 || promo >= 0 || review >= 0 || live >= 0 || tiktok >= 0 || tiktokScreen >= 0 || args.Contains("--cover")) BeginDemo();
+        int tiktok = Array.IndexOf(args, "--tiktok"), tiktokScreen = Array.IndexOf(args, "--tiktok-screen"), tiktok2 = Array.IndexOf(args, "--tiktok2-screen");
+        if (snap >= 0 || promo >= 0 || review >= 0 || live >= 0 || tiktok >= 0 || tiktokScreen >= 0 || tiktok2 >= 0 || args.Contains("--cover")) BeginDemo();
         if (live >= 0) StartLiveDemo(args.ElementAtOrDefault(live + 1) ?? "demo-commands.txt");
 #endif
 
@@ -191,6 +202,11 @@ public partial class MainWindow : Window
         Safely("scene", ApplyScene);
         Safely("look", ApplyLook);
         Safely("island size", ApplyIslandScale);
+        Safely("atelier", InitAtelier);
+        Safely("details", InitDetails);
+        Safely("gestures", InitGestures);
+        Safely("outputs", InitOutputs);
+        Safely("sleep timer", InitSleepTimer);
         Safely("claude", InitClaude);
         Safely("recording", InitRecording);
         Safely("extras", InitExtras);
@@ -211,6 +227,7 @@ public partial class MainWindow : Window
                 L.T("Прошлый запуск не удался, поэтому эффекты выключены. Вернуть: Настройки → Внешний вид → Графика."), ms: 8000),
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         if (_place.Hidden) HideIsland(animate: false);
+        else Emerge();   // here, in the Loaded handler, before the first frame is drawn: no flash of the pill at start
 
 #if DEBUG   // tests, pictures and demo videos: not in the release build
         int i = Array.IndexOf(args, "--expand");
@@ -651,9 +668,10 @@ public partial class MainWindow : Window
                     Log.Write("yieldtest: over the desktop, flew in: " + St());
                     _fakeCursor = new Native.POINT { X = -20000, Y = -20000 }; await Task.Delay(400);
 
-                    // put away, opened or a notice shown while it makes way: never left see-through or letting clicks through
+                    // put away, opened or a notice shown while it makes way: never left see-through or making way for clicks
+                    // (off the island's outline they go through anyway, as they should)
                     _testWindowUnder = true;
-                    string Clear(string what) => $"yieldtest: {what}: {St()}, mode {_mode} -> {(!Through() && Root.Opacity > 0.95 && !_yield.Yielding ? "ok" : "FAIL")}";
+                    string Clear(string what) => $"yieldtest: {what}: {St()}, mode {_mode} -> {(!_yieldThrough && Root.Opacity > 0.95 && !_yield.Yielding ? "ok" : "FAIL")}";
                     async Task MakeWay()
                     {
                         _fakeCursor = new Native.POINT { X = (int)far.X, Y = (int)far.Y }; await Task.Delay(400);
@@ -1392,7 +1410,7 @@ public partial class MainWindow : Window
                     Settings.ReadOnly = true;
                     Island.IsHitTestVisible = false; _settings.ExpandOnHover = false;
                     await Task.Delay(4000);
-                    Log.Write($"morphtest: bouncy={_settings.Bouncy}, fast={_settings.FastAnimations}, reduced={Services.Motion.Reduced}");
+                    Log.Write($"morphtest: motion={Services.Motion.Level}, fast={_settings.FastAnimations}, reduced={Services.Motion.Reduced}");
                     async Task Record(string name, Action go, bool shots)
                     {
                         double w0 = _w.Value, h0 = _h.Value;
@@ -2622,16 +2640,36 @@ public partial class MainWindow : Window
                     if (args.ElementAtOrDefault(r + 3) == "cpu") { _lensTried = true; _lens = null; ApplyLiquidBlur(); }
                     _settings.CaptureHidden = false; ApplyCaptureExclusion(); ApplyGlass();
                     var stripes = TestBackdrop(moving: false);
-                    void Shot(string name)
+                    void Shot(string name, double right = 0, int brightNeeded = 3)
                     {
                         double m = args.Contains("wide") ? 260 : 20;
                         var tl = Island.PointToScreen(new Point(-m, 0));
-                        var br = Island.PointToScreen(new Point(Island.ActualWidth + m, Island.ActualHeight + m));
+                        var br = Island.PointToScreen(new Point(Island.ActualWidth + m + right, Island.ActualHeight + m));
                         var rect = new System.Drawing.Rectangle((int)tl.X, (int)tl.Y, (int)(br.X - tl.X), (int)(br.Y - tl.Y));
+                        if (!OnlyTestBackdrop(stripes, rect, $"liquidtest: {name}")) return;
                         var px = CaptureService.CaptureSmall(rect, rect.Width, rect.Height, null)!;
+                        // beside the island the stripes must be what was taken (bright colours), not the real screen; read at
+                        // five heights, most of them bright: halfway between two of its colours a stripe itself is greyish
+                        int bright = 0;
+                        for (int k = 1; k <= 5; k++)
+                        {
+                            int at = (rect.Height * k / 6 * rect.Width + 4) * 4;
+                            if (Math.Max(px[at], Math.Max(px[at + 1], px[at + 2])) - Math.Min(px[at], Math.Min(px[at + 1], px[at + 2])) >= 60) bright++;
+                        }
+                        if (bright < brightNeeded)
+                        {
+                            string Px(int x, int y) { int a = (y * rect.Width + x) * 4; return $"({x},{y})={px[a + 2]:X2}{px[a + 1]:X2}{px[a]:X2}"; }
+                            Log.Write($"liquidtest: {name}: the stripes are not in the picture, not kept; rect {rect}, island at {Island.PointToScreen(new Point(0, 0))}: " +
+                                      string.Join(" ", new[] { (4, 2), (4, rect.Height / 2), (4, rect.Height - 3), (rect.Width / 2, rect.Height - 3), (rect.Width - 4, rect.Height / 2), (rect.Width - 4, 2) }.Select(p => Px(p.Item1, p.Item2))));
+                            return;
+                        }
                         CaptureService.SavePng(BitmapSource.Create(rect.Width, rect.Height, 96, 96, PixelFormats.Bgr32, null, px, rect.Width * 4), System.IO.Path.Combine(dir, name + ".png"));
                     }
                     SetMode(Mode.Compact); await Task.Delay(2500); CaptureFrost(); await Task.Delay(300); Shot("liquid-compact");
+                    // two activities: the second bubble is glass too, the lens bent round it
+                    _timer.SetDuration(TimeSpan.FromMinutes(5)); _timer.Start(); UpdateLive();
+                    await Task.Delay(2000); CaptureFrost(); await Task.Delay(300); Shot("liquid-split", right: Island.ActualHeight + MotionSpec.SplitGap + 10, brightNeeded: 1);   // the timer's shadow pales the stripes beside it
+                    _timer.Reset(); UpdateLive(); await Task.Delay(1500);
                     TabMusic.IsChecked = true; _pinnedOpen = true; Expand(); await Task.Delay(2500); CaptureFrost(); await Task.Delay(300); Shot("liquid-open");
                     if (_liquidPixels != null && _frostBmp != null)
                         CaptureService.SavePng(BitmapSource.Create(_frostBmp.PixelWidth, _frostBmp.PixelHeight, 96, 96, PixelFormats.Bgr32, null, _liquidPixels, _frostBmp.PixelWidth * 4),
@@ -2708,7 +2746,7 @@ public partial class MainWindow : Window
                         _pressCursor = from; _pressWindow = new Point(Left, Top);
                         _pressed = true; _dragging = true; _posActive = true;
                         _px.Snap(Left); _py.Snap(Top);
-                        _px.Stiffness = _py.Stiffness = 1500; _px.Damping = _py.Damping = 72;
+                        _px.Use(MotionSpec.Hand); _py.Use(MotionSpec.Hand);
                         StartRendering();
                         var lags = new List<double>();
                         EventHandler f = (_, _) =>
@@ -2723,7 +2761,7 @@ public partial class MainWindow : Window
                         _testCursor = null; _pressed = false; _dragging = false;
                         var steady = lags.Skip(lags.Count / 3).ToList();
                         Log.Write($"dragtest: {(spring ? "spring (old)" : "direct (new)")}: behind the cursor by {steady.Average():0.0} px on average, at most {lags.Max():0.0} px ({steady.Average() / speed.X * 1000:0} ms at {speed.X} px/s)");
-                        _px.Stiffness = _py.Stiffness = 560; _px.Damping = _py.Damping = 38;
+                        _px.Use(MotionSpec.Glide); _py.Use(MotionSpec.Glide);
                         MoveWindow(home.X, home.Y);
                         await Task.Delay(600);
                     }
@@ -2795,6 +2833,11 @@ public partial class MainWindow : Window
                 }
                 if (action == "edgeshot") { await RunEdgeShotsAsync(args[r + 2]); return; }
                 if (action == "smoothbench") { await RunSmoothBenchAsync(args.ElementAtOrDefault(r + 2) ?? "clear"); return; }
+                if (action == "bench5") { await RunBench5Async(args[r + 2]); return; }
+                if (action == "debugpanel") { await RunDebugPanelTestAsync(args[r + 2]); return; }
+                if (action == "scenarios") { await RunScenariosAsync(args[r + 2]); return; }
+                if (action == "playermenu") { await RunPlayerMenuTestAsync(args[r + 2]); return; }
+                if (action == "windowtest") { await RunWindowTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "polishtest") { await RunPolishTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
                 if (action == "widgetspagetest") { await RunWidgetsPageTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
                 if (action == "widgetglasstest") { await RunWidgetGlassTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
@@ -2803,6 +2846,12 @@ public partial class MainWindow : Window
                 if (action == "ocrtest") { await RunOcrTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "widgetshapes") { await RunWidgetShapesTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "musicwidgettest") { await RunMusicWidgetTestAsync(); return; }
+                if (action == "motionfilm") { await RunMotionFilmAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "systemtest") { await RunSystemTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "tailortest") { await RunTailorTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "ateliertest") { await RunAtelierTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "budnitest") { await RunBudniTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
+                if (action == "headertest") { await RunHeaderTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "edgetest") { await RunEdgeTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
                 if (action == "glassbench")   // test (2.1): what the glass costs and how often its picture changes: glassbench liquid|plain [mag]
                 {
@@ -2888,7 +2937,7 @@ public partial class MainWindow : Window
                         var from = new Point(Left + Width / 2, Top + 20);
                         _pressCursor = from; _pressWindow = home; _pressed = true; _dragging = true; _posActive = true;
                         _px.Snap(Left); _py.Snap(Top);
-                        _px.Stiffness = _py.Stiffness = 1500; _px.Damping = _py.Damping = 72;
+                        _px.Use(MotionSpec.Hand); _py.Use(MotionSpec.Hand);
                         StartRendering();
                         foreach (var dir in new[] { 1, -1, 1, -1 })
                         {
@@ -2902,7 +2951,7 @@ public partial class MainWindow : Window
                         Log.Write($"glassbench: {(liquid ? "liquid" : "plain")} drag at {speed} DIP/s: CPU {cpu / wall * 100 / Environment.ProcessorCount:0.00}% of the PC, grabs {_frostGrabCount / (wall / 1000):0.0}/s, " +
                                   $"new pictures {_frostShownCount / (wall / 1000):0.0}/s, glass on in {covered * 100.0 / Math.Max(1, frames):0}% of {frames} frames");
                         _testCursor = null; _pressed = false; _dragging = false;
-                        _px.Stiffness = _py.Stiffness = 560; _px.Damping = _py.Damping = 38;
+                        _px.Use(MotionSpec.Glide); _py.Use(MotionSpec.Glide);
                         MoveWindow(home.X, home.Y);
                         await Task.Delay(1500);
                     }
@@ -2946,7 +2995,7 @@ public partial class MainWindow : Window
                             for (int gx = 0; gx <= 8; gx++)
                                 for (int gy = 0; gy <= 8; gy++)
                                     ours &= Native.GetWindowThreadProcessId(WindowFromPoint(new Native.POINT { X = rect.Left + (rect.Width - 1) * gx / 8, Y = rect.Top + (rect.Height - 1) * gy / 8 }), out var pid) != 0 && pid == Environment.ProcessId;
-                            if (!ours) { Log.Write($"liquidlook: {what} {page}: another window is over the test page, skipped"); continue; }
+                            if (!ours || !OnlyTestBackdrop(cover, rect, $"liquidlook: {what} {page}")) { Log.Write($"liquidlook: {what} {page}: another window is over the test page, skipped"); continue; }
                             var px = CaptureService.CaptureSmall(rect, rect.Width, rect.Height, null)!;
                             CaptureService.SavePng(BitmapSource.Create(rect.Width, rect.Height, 96, 96, PixelFormats.Bgr32, null, px, rect.Width * 4), System.IO.Path.Combine(dir, $"{what}-{page}.png"));
                             Log.Write($"liquidlook: {what} {page}: {LookContrast(px, rect)}");
@@ -3111,6 +3160,7 @@ public partial class MainWindow : Window
         if (brand >= 0) _ = RunBrandAsync(args.ElementAtOrDefault(brand + 1) ?? "brand");
         if (tiktok >= 0) _ = RunTikTokAsync(args.ElementAtOrDefault(tiktok + 1) ?? "tiktok", screen: false);
         if (tiktokScreen >= 0) _ = RunTikTokAsync(args.ElementAtOrDefault(tiktokScreen + 1) ?? "tiktok", screen: true);
+        if (tiktok2 >= 0) _ = RunTikTok2Async(args.ElementAtOrDefault(tiktok2 + 1) ?? "tiktok2", dry: args.Contains("--dry"));
         if (promo >= 0)
             _ = RunPromoAsync(args.ElementAtOrDefault(promo + 1) ?? "promo", args.ElementAtOrDefault(promo + 2) ?? "ru");
 #endif
@@ -3126,6 +3176,8 @@ public partial class MainWindow : Window
         Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW);
 
         HwndSource.FromHwnd(_hwnd)!.AddHook(WndProc);
+        if (_composed) PrepareComposedWindow();
+        _hitPoll.Start();
         WatchWidgetPause();
         // the frosted glass photographs the screen behind the island: without this the island would
         // photograph itself (the glass turned opaque a second after opening). Also keeps it out of screenshots.
@@ -3139,6 +3191,8 @@ public partial class MainWindow : Window
                 Log.Write($"Ctrl+Alt+{name} is taken by another program");
         RegisterCommandHotkey();
         RegisterOpenHotkey();
+        if (!Native.RegisterHotKey(_hwnd, 10, mods | Native.MOD_SHIFT, 0x44))
+            Log.Write("Ctrl+Alt+Shift+D (the debug panel) is taken by another program");
     }
 
     // ---------------------------------------------------------------- the command bar's shortcut
@@ -3210,12 +3264,18 @@ public partial class MainWindow : Window
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (WindowMessage(msg, wParam, lParam)) { handled = true; return IntPtr.Zero; }
         if (msg == WidgetPause.WM_POWERBROADCAST && wParam.ToInt32() == WidgetPause.PBT_POWERSETTINGCHANGE) { OnPowerSetting(lParam); return IntPtr.Zero; }
         if (msg == UsbWatch.WM_DEVICECHANGE) { UsbWatch.OnMessage(wParam, lParam); return IntPtr.Zero; }
         if (msg == Native.WM_CLIPBOARDUPDATE)
         {
             Dispatcher.BeginInvoke(OnClipboardChanged, DispatcherPriority.Background);
             return IntPtr.Zero;
+        }
+        if (msg == 0x0021 && OverClickablePill())   // WM_MOUSEACTIVATE
+        {
+            handled = true;
+            return (IntPtr)3;   // MA_NOACTIVATE: the word is put back in the window that still has the keyboard
         }
         if (_shellHookMsg != 0 && msg == _shellHookMsg)
         {
@@ -3234,6 +3294,7 @@ public partial class MainWindow : Window
                 case 9: _ = RunAction("recarea"); break;
                 case 5 or 6: ToggleCommandBar(); break;
                 case 7: ToggleOpenFromKeyboard(); break;
+                case 10: ToggleDebugPanel(); break;
             }
             handled = true;
         }
@@ -3253,10 +3314,11 @@ public partial class MainWindow : Window
             ShutdownChat();
             ShutdownMusicPlayer();
             _settings.Save();
-                if (_recording.IsRecording) _recording.Stop();
+            if (_recording.IsRecording) _recording.Stop();
             return;
         }
-        for (int id = 1; id <= 9; id++) Native.UnregisterHotKey(_hwnd, id);
+        for (int id = 1; id <= 10; id++) Native.UnregisterHotKey(_hwnd, id);
+        CloseDebugPanel();
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
         ShutdownChat();
@@ -3340,6 +3402,9 @@ public partial class MainWindow : Window
     private void StartRendering()
     {
         if (_rendering) return;
+        // the corners go on from the radius drawn now (a setting may have changed it while nothing moved)
+        double thick = Vertical ? Island.Width : Island.Height;
+        if (thick > 0) _r.Snap(RestRadius(thick));
         _rendering = true;
         Ambient.MoveStarted();
         _lastFrame = TimeSpan.Zero;
@@ -3352,25 +3417,32 @@ public partial class MainWindow : Window
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
         if (now == _lastFrame) return;
-        double dt = _lastFrame == TimeSpan.Zero ? 1 / 60.0 : Math.Min(0.05, (now - _lastFrame).TotalSeconds);
+        double dt = _lastFrame == TimeSpan.Zero ? 1 / 60.0 : (now - _lastFrame).TotalSeconds;   // each spring cuts it to MotionSpec.MaxStep
         _lastFrame = now;
+        _islandFrames++;
+        _frameSum += dt;
+        if (dt > _frameWorst) _frameWorst = dt;
 
         if (!_w.IsSettled || !_h.IsSettled) { CountAnimationFrame(dt); RecordPerf(dt); }
         _w.Step(dt);
         _h.Step(dt);
+        _r.Target = RestRadius(Vertical ? _w.Target : _h.Target);
+        _r.Step(dt);
         _y.Step(dt);
         // volume (Morph island): while the height moves fast the width gives back a little, up to 5 %
-        Island.Width = Math.Max(20, _w.Value * (1 + Math.Clamp(-_h.Velocity / 7000, -0.05, 0.05)));
+        // (down to the point it comes out of: MotionSpec.EmergeDot)
+        Island.Width = Math.Max(10, _w.Value * (1 + Math.Clamp(-_h.Velocity / 7000, -0.05, 0.05)));
         // Morph island's states are small (36…84 px); this island opens to hundreds of pixels, and folding, the same
         // spring would dip tens of pixels under the pill — for a moment nearly a line. Below its target while
         // shrinking, the height gives way softly (at most about 8 px, the original's size of dip), never under 20.
         double shownH = _h.Value;
         if (_hShrinking && shownH < _h.Target) shownH = _h.Target - 8 * Math.Tanh((_h.Target - shownH) / 8);
-        Island.Height = Math.Max(20, shownH);
+        Island.Height = Math.Max(10, shownH);
         ShiftIsland();
         FollowEdge();   // near the screen's edge (or attached to one) the island opens inward: the window moves with its size
 
-        bool liquid = StepLiquid(dt);
+        bool liquid = StepLiquid(dt) | StepLens(dt) | StepRings(dt);
+        bool content = StepContent(dt);
 
         // the size has arrived: fit the window to it now, even if the outline keeps moving with the music
         if (!_windowFitted && _w.IsSettled && _h.IsSettled)
@@ -3380,7 +3452,7 @@ public partial class MainWindow : Window
             Dispatcher.InvokeAsync(CaptureFrost, System.Windows.Threading.DispatcherPriority.Background);
         }
 
-        if (_w.IsSettled && _h.IsSettled && _y.IsSettled && !liquid)
+        if (_w.IsSettled && _h.IsSettled && _r.IsSettled && _y.IsSettled && !liquid && !content)
         {
             CompositionTarget.Rendering -= OnRendering;
             _rendering = false;
@@ -3438,6 +3510,9 @@ public partial class MainWindow : Window
         {
             WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
             Left = screen.Left / Dpi + screen.Width / Dpi / 2 - 600, Top = screen.Top / Dpi, Width = 1200, Height = 560, Background = stripes,
+            // see-through (layered), though it is opaque: a plain window was missing from pictures of the screen (10.12),
+            // and the real desktop behind it was in them
+            AllowsTransparency = true,
         };
         w.Show();
         Native.SetWindowPos(_hwnd, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);   // the island back on top
@@ -3447,6 +3522,28 @@ public partial class MainWindow : Window
 #endif
 
     private static bool PerfNoResize;
+
+#if DEBUG
+    /// <summary>
+    /// Tests, before a picture of the screen: no window of another program over the test backdrop within the area
+    /// (WindowFromPoint passes over windows that let clicks through), and the backdrop not cloaked.
+    /// </summary>
+    private static bool OnlyTestBackdrop(Window backdrop, System.Drawing.Rectangle area, string what)
+    {
+        var h = new System.Windows.Interop.WindowInteropHelper(backdrop).Handle;
+        var r = new Native.RECT { Left = area.Left, Top = area.Top, Right = area.Right, Bottom = area.Bottom };
+        if (h == IntPtr.Zero || Native.Cloaked(h)) { Log.Write(what + ": the backdrop is not on the screen, no picture"); return false; }
+        if (Native.ForeignAbove(h, r) is var other && other != IntPtr.Zero)
+        {
+            Native.GetWindowThreadProcessId(other, out uint pid);
+            string name;
+            try { name = System.Diagnostics.Process.GetProcessById((int)pid).ProcessName; } catch (ArgumentException) { name = "?"; }
+            Log.Write($"{what}: a window of {name} is over the backdrop, no picture");
+            return false;
+        }
+        return true;
+    }
+#endif
 
 #if DEBUG
     /// <summary>Tests: a made-up page under the island: dark, white, colourful or dense text.</summary>
@@ -3463,6 +3560,7 @@ public partial class MainWindow : Window
         var w = new Window
         {
             WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Background = bg,
+            AllowsTransparency = true,   // as TestBackdrop: a plain window is not in pictures of the screen here
             Left = screen.Left / Dpi + screen.Width / Dpi / 2 - 620, Top = screen.Top / Dpi, Width = 1240, Height = 760,
             Content = what == "text" ? new TextBlock { Text = lines, FontSize = 15, Foreground = Brushes.Black, LineHeight = 20 } : null,
         };
@@ -3548,6 +3646,7 @@ public partial class MainWindow : Window
     private void ShrinkNow()
     {
         _shrinkTimer.Stop();
+        if (_composed) return;   // nothing is copied per frame: it keeps its full size, and resizing it could flicker
         if (_dragging || _rendering && !(_w.IsSettled && _h.IsSettled) || _mode is not (Mode.Compact or Mode.Toast) || Island.IsMouseOver) return;
         double h = Math.Max(CompactWindowHeight * UiScale, Math.Ceiling(IslandTopMargin + Math.Max(Island.Height, _h.Target) * UiScale + PillRoom));
         h = Math.Min(FullWindowHeight, h);
@@ -3557,26 +3656,54 @@ public partial class MainWindow : Window
     private void MorphTo(Size size)
     {
         GrowWindowFor(size);
-        MorphSprings(grow: size.Width * size.Height > _w.Target * _h.Target);
-        _w.Target = size.Width;
-        _hShrinking = size.Height < _h.Value;
-        _h.Target = size.Height;
+        bool grow = size.Width * size.Height > _w.Target * _h.Target;
+        MorphSprings(grow);
+        // in stages when both change: opening, it lengthens and then opens across; folding, it thins and then shortens
+        bool staged = !Services.Motion.Reduced && Math.Abs(size.Width - _w.Target) > 4 && Math.Abs(size.Height - _h.Target) > 4;
+        double across = staged && grow ? MotionSpec.StageDelay : 0, along = staged && !grow ? MotionSpec.StageDelay : 0;
+        _w.To(size.Width, Vertical ? across : along);
+        // asked again for the same height (a second morph to the same mode) while dipping under it: still folding,
+        // or the dip would show in full for a moment, down to the floor
+        if (Math.Abs(size.Height - _h.Target) > 0.5) _hShrinking = size.Height < _h.Value;
+        _h.To(size.Height, Vertical ? along : across);
         StartRendering();
     }
 
-    /// <summary>
-    /// The shape's springs, after Morph island (designbookmark.com, tokens.css): width 380 / 24, height 300 / 22.
-    /// The width is stiffer, so every change lands sideways first and then drops into place; shrinking, the
-    /// height is 1.3× stiffer. "Fast" makes both 1.65× stiffer with the same feel (damping by the square root).
-    /// Calm (not bouncy) and Windows' reduced animations: critically damped, as the original does for reduced motion.
-    /// </summary>
+    /// <summary>The outline's springs (MotionSpec): the height is stiffer folding than opening.</summary>
     private void MorphSprings(bool grow)
     {
-        double k = _settings.FastAnimations ? 1.65 : 1, c = Math.Sqrt(k);
-        double wk = 380 * k, wc = 24 * c, hk = 300 * k * (grow ? 1 : 1.3), hc = 22 * c;
-        if (!_settings.Bouncy || Services.Motion.Reduced) { wc = 2 * Math.Sqrt(wk); hc = 2 * Math.Sqrt(hk); }
-        _w.Stiffness = wk; _w.Damping = wc;
-        _h.Stiffness = hk; _h.Damping = hc;
+        _w.Use(OutlineSpring(MotionSpec.Width));
+        _h.Use(OutlineSpring(grow ? MotionSpec.Height : MotionSpec.HeightFolding));
+    }
+
+    /// <summary>
+    /// A spring of the outline as Settings want it: "Fast" plays it quicker with the same feel; "Сдержанно" and less
+    /// (Windows' animations off too) take the overshoot out, as Morph island does for reduced motion.
+    /// </summary>
+    private MotionSpec.Preset OutlineSpring(MotionSpec.Preset p)
+    {
+        if (_settings.FastAnimations) p = p.Faster(MotionSpec.FastFactor);
+        return Tame(p);
+    }
+
+    /// <summary>"Сдержанно" or less: the spring keeps its pace but never goes past its goal.</summary>
+    private static MotionSpec.Preset Tame(MotionSpec.Preset p) => Services.Motion.Calm ? p.Calm : p;
+
+    /// <summary>The motion setting (or, with none chosen, the old "Пружинка" switch) and Windows' animations switch, into every spring of the island.</summary>
+    private void ApplyMotionLevel()
+    {
+        Services.Motion.Level = _settings.MotionLevel ?? (_settings.Bouncy ? "full" : "calm");
+        _y.Use(Tame(MotionSpec.Lift));
+        _press.Use(Tame(MotionSpec.Press));
+        _sx.Use(Tame(MotionSpec.Jelly));
+        _sy.Use(Tame(MotionSpec.Jelly));
+        _skew.Use(Tame(MotionSpec.Skew));
+        _hover.Use(Tame(MotionSpec.Hover));
+        _magX.Use(Tame(MotionSpec.Hover));
+        _magY.Use(Tame(MotionSpec.Hover));
+        _shake.Use(Tame(MotionSpec.Shake));
+        if (!Liquid) { _ripple = 0; _skew.Snap(0); _sx.Snap(1); _sy.Snap(1); }   // no wobble left halfway
+        if (Services.Motion.Reduced && _drums.Count > 0) foreach (var tb in _drums.Keys.ToList()) StopDrum(tb);
     }
 
     /// <summary>A change of state gives the island a little push (Morph island: more when it grows).</summary>
@@ -3708,8 +3835,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            views[mode].Visibility = Visibility.Visible;
-            views[mode].Opacity = 1;
+            var view = views[mode];
+            view.Visibility = Visibility.Visible;
+            if (!_content.ContainsKey(view)) view.Opacity = 1;   // still coming in: it carries on
         }
 
         MorphTo(TargetSize(mode));
@@ -3735,8 +3863,8 @@ public partial class MainWindow : Window
             SetMode(Mode.Compact);
             return;
         }
-        if (_pinnedOpen || _dragging || _mode != Mode.Expanded) return;
-        if (IslandMenu.IsOpen) return;
+        if (_pinnedOpen || _userPinned || _dragging || _mode != Mode.Expanded) return;
+        if (IslandMenu.IsOpen || _menusOpen > 0) return;             // a menu of the island hangs past its edge: it stays open under it
         if (IsActive && IsKeyboardFocusWithin) return;              // typing (city, chat…)
         if (IsActive && TabChat.IsChecked == true) return;           // chatting
         SetMode(Mode.Compact);
@@ -3744,17 +3872,18 @@ public partial class MainWindow : Window
 
     private void Island_MouseEnter(object sender, MouseEventArgs e)
     {
-        if (_editMode) return;   // its size is being changed: it stays folded
+        if (_editMode || _atelier) return;   // its size or its look is being changed: it stays as it is
         _collapseDelay.Stop();
         _shrinkTimer.Stop();
         GrowWindow();   // room to open, before anything moves (resizing mid-animation would stutter)
         if (_mode == Mode.Compact && !_dragging) PrecaptureFrost(TargetSize(Mode.Expanded));   // and the glass's picture for the open size
         if (_mode == Mode.Compact && !_dragging)
         {
-            Squish(1.05); // swells a little under the cursor
-            Kick(1.2);
+            Kick(1.2);   // (and it grows a little under the cursor: StepMoments)
             if (_settings.ExpandOnHover) _expandDelay.Start();
         }
+        StartRendering();   // the highlight eases to the cursor
+        CaptureFrost();     // the glass's picture is taken at the quick rate while the cursor is on it
     }
 
     private void Island_MouseLeave(object sender, MouseEventArgs e)
@@ -3765,18 +3894,20 @@ public partial class MainWindow : Window
         if (_mode is Mode.Expanded && !CursorOnIsland()) _collapseDelay.Start();
         if (_mode is Mode.Drop && _dropped.Length > 0) _collapseDelay.Start();
         if (_mode == Mode.Toast && !_toastTimer.IsEnabled) _toastTimer.Start();
+        StartRendering();
+        CaptureFrost();
     }
 
     /// <summary>
-    /// The cursor really is over the island, by its screen position. WPF also reports leaving when the island
-    /// changes size under a still cursor (a notification card closed); that must not fold it.
+    /// The cursor really is on the island, by its screen position. WPF also reports leaving when the island
+    /// changes size under a still cursor (a notification card closed); that must not fold it. On its outline, not
+    /// the box around it: at a rounded corner the window already lets the cursor through, and WPF hears nothing more.
     /// </summary>
     private bool CursorOnIsland()
     {
-        if (PresentationSource.FromVisual(Island) == null) return false;
         Native.GetCursorPos(out var p);
-        var at = Island.PointFromScreen(new Point(p.X, p.Y));
-        return at.X >= 0 && at.Y >= 0 && at.X < Island.ActualWidth && at.Y < Island.ActualHeight;
+        try { return OnOutline(new Point(p.X, p.Y)); }
+        catch (InvalidOperationException) { return false; }
     }
 
     private int _tabIndex;
@@ -3793,6 +3924,7 @@ public partial class MainWindow : Window
         SwapPages(next, slide);   // the page that was on screen slips away while the new one comes in
         Reveal(next, 0.98, slide, 0);
         UpdatePageDots();
+        FitTabStrip();   // each page has its own width
         if (_mode == Mode.Expanded)
         {
             Kick(1.5);
@@ -3881,6 +4013,7 @@ public partial class MainWindow : Window
 
     private void Island_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (_mode == Mode.Compact && TakeDoubleClick(e)) return;
         // every touch: a soft light under the cursor (and a wave, in liquid glass)
         SpawnPressLight(e.GetPosition(RippleLayer));
         SpawnRipple(e.GetPosition(RippleLayer));
@@ -3894,7 +4027,7 @@ public partial class MainWindow : Window
         {
             LeanPressAt(e.GetPosition(Island));   // it gives way where it was pressed
             Squish(1 - 0.045 * LiquidK);
-            if (!Services.Motion.Reduced) { _press.Target = 96; StartRendering(); }
+            if (!Services.Motion.Reduced) { _press.Use(Tame(MotionSpec.PressDown)); _press.Target = MotionSpec.PressScale * 100; StartRendering(); }
         }
         if (interactive) return;
         _pressed = true;
@@ -3909,7 +4042,7 @@ public partial class MainWindow : Window
     {
         if (_mode == Mode.Expanded) { WheelTabs(e); return; }
         if (_mode != Mode.Compact) return;
-        SwitchLive(e.Delta < 0 ? 1 : -1);
+        WheelGesture(e.Delta);
         e.Handled = true;
     }
 
@@ -3938,6 +4071,7 @@ public partial class MainWindow : Window
 
     private void Island_PreviewMouseMove(object sender, MouseEventArgs e)
     {
+        if (!_rendering) UpdateLensLight();
         if (!_pressed || e.LeftButton != MouseButtonState.Pressed) return;
         if (_settings.LockPosition) return;   // pinned in place: no dragging, no swipe-away
         var c = CursorDip();
@@ -3954,8 +4088,7 @@ public partial class MainWindow : Window
             Island.CaptureMouse();
             _px.Snap(Left);
             _py.Snap(Top);
-            _px.Stiffness = _py.Stiffness = 1500;   // follows the hand closely, without lag or wobble
-            _px.Damping = _py.Damping = 72;
+            _px.Use(MotionSpec.Hand); _py.Use(MotionSpec.Hand);
             _posActive = true;
         }
 
@@ -3991,8 +4124,7 @@ public partial class MainWindow : Window
         if (_dragging)
         {
             _dragging = false;
-            _px.Stiffness = _py.Stiffness = 560;      // the throw and the settle stay soft
-            _px.Damping = _py.Damping = 38;
+            _px.Use(MotionSpec.Glide); _py.Use(MotionSpec.Glide);
             Island.ReleaseMouseCapture();
             e.Handled = true;
             _justDragged = true;
@@ -4021,8 +4153,8 @@ public partial class MainWindow : Window
         Unsquish(1.6);
         // easter egg: poking a character shows one of seven emotions
         if (TryEmote(e)) return;
-        // plain click on the compact pill opens it
-        if (_mode == Mode.Compact && !_editMode) OpenSmart();
+        // plain click on the compact pill opens it (a double click chosen: once it is sure no second click follows)
+        if (_mode == Mode.Compact && !_editMode) PillClicked();
     }
 
     // ================================================================ hide / show
@@ -4037,6 +4169,7 @@ public partial class MainWindow : Window
     private void HideIsland(bool animate)
     {
         if (_hidden && animate) return;
+        SetPinned(false);   // put away on purpose: not to come back open by itself
         if (_mode != Mode.Compact && _mode != Mode.Claude) SetMode(Mode.Compact);
         _hidden = true;
         if (_yield.Reset()) StopYield(reopen: false);   // the gaze loop rests while hidden: the handle would stay see-through
@@ -4084,15 +4217,10 @@ public partial class MainWindow : Window
             _placeOwner = _frontApp != null && _place.AppPlaces.ContainsKey(_frontApp) ? _frontApp : null;
         ClampPosition();
         Island.Visibility = Visibility.Visible;
-        _y.Snap(-AwayDistance(30));
-        _y.Target = 0;
-        // drops back in out of its edge (with waves on: squashes on "landing" and wobbles)
-        _sx.Snap(Liquid ? (Vertical ? 1.2 : 0.85) : 1);
-        _sy.Snap(Liquid ? (Vertical ? 0.85 : 1.2) : 1);
-        _sx.Target = _sy.Target = 1;
-        Kick(5);
-        StartRendering();
-        Fade(Island, 1, 220, 0);
+        _y.Snap(0);
+        if (_mode != Mode.Compact) SetMode(Mode.Compact);
+        Emerge();   // out of a point where it stands, or out of the edge it is flush with
+        if (!Attached && !_inBar) Kick(3);
         HandlePill.BeginAnimation(WidthProperty, null);
     }
 
@@ -4200,18 +4328,20 @@ public partial class MainWindow : Window
         _tickCount++;
         UiStep("tick");
         var now = _demoClock ?? DateTime.Now.ToString(ClockFormat, System.Globalization.CultureInfo.InvariantCulture);
-        ExpandedTime.Text = now;
+        if (ExpandedTime.Text != now) ExpandedTime.Text = now;
         if (_recording.IsRecording)
         {
             var t = _recording.Elapsed;
-            CompactTime.Text = (_recording.IsPaused ? "\u23F8 " : "") + $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
+            ClearClockFx();
+            CompactTime.Text = (_recording.IsPaused ? "⏸ " : "") + $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
             CompactTime.Foreground = (Brush)FindResource(_recording.IsPaused ? "Fg3" : "Danger");
             RecDot.Opacity = _recording.IsPaused ? 0.35 : 1;
+            _clockPainted = null;
         }
         else
         {
-            CompactTime.Text = PillClockText(now);
-            CompactTime.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
+            SetPillClock(PillClockText(now));
+            PaintClock();
         }
 
         UpdateProgress();
@@ -4220,6 +4350,9 @@ public partial class MainWindow : Window
         Measure("brightness", WatchBrightness);
         Measure("lyrics line", UpdateLyricLine);
         UpdateLive();
+        UpdateCoverAccent();
+        WatchAltPeek();
+        KeepPinnedOpen();
         if (_tickCount % 8 == 0) _media.PollInBackground();
         if (_tickCount % 4 == 0) _slowDue = true;
         if (_slowDue && !Morphing)
@@ -4232,13 +4365,17 @@ public partial class MainWindow : Window
 
     private void UpdateEyesVisibility()
     {
-        bool playing = _lastMedia?.IsPlaying == true;
-        bool showArt = playing && _lastMedia?.Art != null && !_recording.IsRecording;
+        bool playing = MusicOn;
+        // an activity with an icon of its own (a timer, a game) owns the pill's left: the cover and the character wait,
+        // also while the music's change of song is shown
+        bool live = LiveSlot.Visibility == Visibility.Visible;
+        bool showArt = (playing && _lastArt != null || _atelier && _atelierPart == "cover") && !_recording.IsRecording && !live;   // the Atelier shows the cover's place
         RecDot.Visibility = _recording.IsRecording ? Visibility.Visible : Visibility.Collapsed;
         MiniArt.Visibility = showArt ? Visibility.Visible : Visibility.Collapsed;
-        Eyes.Visibility = !_recording.IsRecording ? Visibility.Visible : Visibility.Collapsed; // the character stays next to the cover
+        Eyes.Visibility = !_recording.IsRecording && !live ? Visibility.Visible : Visibility.Collapsed; // the character stays next to the cover
         EqBars.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         UpdatePillRight();
+        UpdateCoverSpin();
     }
 
     private readonly List<Views.CharacterView> _previewCharacters = [];
@@ -4345,7 +4482,7 @@ public partial class MainWindow : Window
 
     /// <param name="keep">A notification (a message, Claude, a timer, a download…), not an answer to what the user just
     /// did: it also goes on the Home page's stack, shown or not.</param>
-    public void ShowToast(string glyph, string title, string? text, Action? onClick = null, Brush? badge = null, int ms = 2600, bool keep = false)
+    public void ShowToast(string glyph, string title, string? text, Action? onClick = null, Brush? badge = null, int ms = 2600, bool keep = false, Color? glow = null)
     {
         Views.NotificationStack.Item? kept = null;
         if (keep)
@@ -4354,6 +4491,7 @@ public partial class MainWindow : Window
             HomeMissed.Add(kept);
         }
         if (_mode == Mode.Claude || _hidden) return;
+        if (glyph == "\uE783") Shake();   // an error
         // the island is open: the notice goes beside it, the open island stays as it is (folding it for a notice
         // threw away what the user was doing there)
         if (_mode == Mode.Expanded && IsLoaded && PresentationSource.FromVisual(Island) != null)
@@ -4380,10 +4518,9 @@ public partial class MainWindow : Window
         _toastAction = onClick;
         Character.Cheer();
         MenuBuddy.Cheer();
-        PulseGlow(badge is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x0A, 0x84, 0xFF));
-        bool already = _mode == Mode.Toast;
+        PulseGlow(glow ?? (badge is SolidColorBrush sb ? sb.Color : Color.FromRgb(0x0A, 0x84, 0xFF)));
+        if (_mode is Mode.Compact or Mode.Toast) DropIn();   // it falls on the island, pours in, and the island opens round it
         SetMode(Mode.Toast);
-        if (already) { Kick(3); Squish(1.04); Dispatcher.InvokeAsync(async () => { await Task.Delay(140); Unsquish(1); }); }
         _toastTimer.Stop();
         _toastTimer.Interval = TimeSpan.FromMilliseconds(ms);
         _toastTimer.Start();

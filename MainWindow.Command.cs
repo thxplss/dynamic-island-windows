@@ -263,8 +263,11 @@ public partial class MainWindow
         return list.Take(8).ToList();
     }
 
+    /// <summary>A timer for so long, from any place; a pomodoro or the stopwatch going is replaced only on a second press.</summary>
     private void StartQuickTimer(TimeSpan span)
     {
+        if (!MayReplaceTimer(TimerKind.Timer)) return;
+        PomodoroFocusOff();
         _timer.SetKind(TimerKind.Timer);
         _timer.SetDuration(span);
         _timer.Start();
