@@ -176,6 +176,7 @@ public partial class MainWindow
     private void RefreshClaudeHooksUi()
     {
         bool installed = ClaudeHooks.IsInstalled;
+        RefreshClaudeLimitsUi();
         ClaudeHooksButton.Content = installed ? L.T("Отключить") : L.T("Подключить");
         ClaudeCheckButton.Visibility = installed ? Visibility.Visible : Visibility.Collapsed;
         ClaudeHooksStatus.Text = installed

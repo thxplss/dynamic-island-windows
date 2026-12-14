@@ -29,7 +29,7 @@ public static class ClaudeHooks
     /// complained about, and about 0.3 s instead of 1.6 s per event. The Store version keeps the script: its exe in
     /// WindowsApps can't be started from outside the package.
     /// </summary>
-    private static bool UseExe => !AppPackage.IsPackaged && Environment.ProcessPath is { } p && p.EndsWith("DynamicIsland.exe", StringComparison.OrdinalIgnoreCase);
+    internal static bool UseExe => !AppPackage.IsPackaged && Environment.ProcessPath is { } p && p.EndsWith("DynamicIsland.exe", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The command a hook for this event runs.</summary>
     internal static string HookCommand(string evt, bool codex = false) => UseExe
@@ -217,7 +217,7 @@ public static class ClaudeHooks
         }
     }
 
-    private static JsonObject Load()
+    internal static JsonObject Load()
     {
         if (!File.Exists(SettingsPath)) return new JsonObject();
         var text = File.ReadAllText(SettingsPath);
@@ -229,7 +229,7 @@ public static class ClaudeHooks
         }) as JsonObject ?? throw new InvalidDataException(L.T("settings.json не является JSON-объектом"));
     }
 
-    private static void Save(JsonObject root)
+    internal static void Save(JsonObject root)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
         var backup = SettingsPath + ".before-dynamic-island";

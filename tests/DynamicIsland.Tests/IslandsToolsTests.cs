@@ -375,3 +375,55 @@ public class ZeroTierAndRouterTests
     [InlineData("Realtek RTL8852BE WiFi 6 802.11ax PCIe Adapter", false)]
     public void TunnelsAndVirtualSwitchesAreNotTheWayOut(string name, bool isVirtual) => Assert.Equal(isVirtual, NetStatus.IsVirtual(name));
 }
+
+public class ClaudeUsageTests
+{
+    private static readonly DateTime Now = new(2026, 12, 14, 19, 0, 0, DateTimeKind.Local);
+    private static long Unix(DateTime t) => new DateTimeOffset(t).ToUnixTimeSeconds();
+
+    private static System.Text.Json.Nodes.JsonObject Line(string rateLimits) =>
+        (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(
+            "{\"model\":{\"display_name\":\"Opus\"},\"workspace\":{\"current_dir\":\"C:\\\\code\\\\atoll\"}" + rateLimits + "}")!;
+
+    [Fact]
+    public void BothWindowsAreReadWithWhenTheyStartOver()
+    {
+        var l = ClaudeUsage.Parse(Line($",\"rate_limits\":{{\"five_hour\":{{\"used_percentage\":23.5,\"resets_at\":{Unix(Now.AddHours(2))}}},\"seven_day\":{{\"used_percentage\":41.2,\"resets_at\":{Unix(Now.AddDays(3))}}}}}"), Now)!;
+        Assert.Equal(23.5, l.FiveHour);
+        Assert.Equal(Now.AddHours(2), l.FiveHourResets);
+        Assert.Equal(41.2, l.Week);
+        Assert.Equal(Now.AddDays(3), l.WeekResets);
+    }
+
+    [Fact]
+    public void NoLimitsOrOnlyPassedOnesIsNothing()
+    {
+        Assert.Null(ClaudeUsage.Parse(Line(""), Now));
+        Assert.Null(ClaudeUsage.Parse(Line($",\"rate_limits\":{{\"five_hour\":{{\"used_percentage\":99,\"resets_at\":{Unix(Now.AddMinutes(-1))}}}}}"), Now));
+    }
+
+    [Fact]
+    public void ThePillShowsTheBiggerWindowAndInHighModeOnlyFrom70()
+    {
+        var l = new ClaudeLimits(40, Now.AddHours(1), 75, Now.AddDays(2), Now);
+        Assert.Equal(("7d", 75.0), ClaudeUsage.PillPick(l, "high", Now));
+        Assert.Null(ClaudeUsage.PillPick(l with { Week = 50 }, "high", Now));
+        Assert.Equal(("5h", 40.0), ClaudeUsage.PillPick(l with { Week = 10 }, "always", Now));
+        Assert.Null(ClaudeUsage.PillPick(l, "off", Now));
+        // the 5-hour window has started over: only the week is left
+        Assert.Equal(("7d", 75.0), ClaudeUsage.PillPick(l with { FiveHour = 95 }, "high", Now.AddHours(2)));
+    }
+
+    [Fact]
+    public void WithNoStatusLineOfItsOwnTheLineIsModelFolderAndLimits()
+    {
+        var line = ClaudeUsage.DefaultLine(Line($",\"rate_limits\":{{\"five_hour\":{{\"used_percentage\":23.5,\"resets_at\":{Unix(DateTime.Now.AddHours(2))}}}}}"));
+        Assert.Equal("Opus · atoll · 5h 24%", line);
+    }
+
+    [Theory]
+    [InlineData("\"C:\\Program Files\\Atoll\\DynamicIsland.exe\" --statusline", true)]
+    [InlineData("\"C:\\Program Files\\Atoll\\DynamicIsland.exe\" --hook Stop", false)]
+    [InlineData("bash ~/.claude/statusline.sh", false)]
+    public void OnlyOurStatusLineIsOurs(string command, bool ours) => Assert.Equal(ours, ClaudeUsage.IsOurs(command));
+}

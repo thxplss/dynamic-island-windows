@@ -1268,6 +1268,11 @@
                       <Border/>
                     </DockPanel>
                     <TextBlock x:Name="ClaudeHooksStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <DockPanel Margin="0,12,0,0">
+                      <Button x:Name="ClaudeLimitsButton" Style="{StaticResource Pill}" DockPanel.Dock="Right" Content="Подключить" Click="ClaudeLimits_Click"/>
+                      <TextBlock Text="Лимиты плана" FontSize="13" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock x:Name="ClaudeLimitsStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">

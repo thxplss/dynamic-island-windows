@@ -10,6 +10,7 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--hook") return Services.HookRelay.Run(args);
+        if (Services.ClaudeUsage.IsStatusLine(args)) return Services.ClaudeUsage.RunStatusLine();
         // the two steps that need administrator rights, started through UAC by the app itself
         if (args.Length > 0 && args[0] == "--eq-access") return Services.EqualizerApo.RunGrant(args);
         var app = new App();

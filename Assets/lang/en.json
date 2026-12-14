@@ -1365,5 +1365,19 @@
  "плата снова на связи": "board is back",
  "Роутер": "Router",
  "Копировать мой адрес в {0}": "Copy my address in {0}",
- "Показывать роутер (основной шлюз) и его пинг": "Show the router (default gateway) and its ping"
+ "Показывать роутер (основной шлюз) и его пинг": "Show the router (default gateway) and its ping",
+ "5 часов: {0}%": "5 hours: {0}%",
+ "5ч": "5h",
+ "Лимит Claude: {0}%": "Claude limit: {0}%",
+ "Лимиты Claude": "Claude limits",
+ "Лимиты плана": "Plan limits",
+ "Лимиты плана (5 часов и неделя) в пилюле. Atoll станет строкой состояния Claude Code в ~/.claude/settings.json и будет запускать вашу прежнюю строку, так что в терминале всё останется как было.": "Plan limits (5 hours and the week) in the pill. Atoll becomes Claude Code's status line in ~/.claude/settings.json and runs your previous one, so the terminal looks the same.",
+ "Лимиты плана может показывать только установленная версия Atoll (не из Microsoft Store).": "Only the installed version of Atoll (not the Microsoft Store one) can show plan limits.",
+ "Начнётся заново в {0}": "Starts over at {0}",
+ "Неделя: {0}%": "Week: {0}%",
+ "От 70%": "From 70%",
+ "Подключено. Лимиты придут после первого ответа Claude в сессии (только с подпиской Claude, не с ключом API).": "Connected. The limits come after Claude's first answer in a session (with a Claude subscription only, not an API key).",
+ "заново {0}": "starts over {0}",
+ "заново в {0}": "starts over at {0}",
+ "нед": "wk"
 }

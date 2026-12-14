@@ -378,6 +378,8 @@ public partial class MainWindow
             SettingsChoice(L.T("Справа"), "PillRight", right.ToArray(), () => _settings.PillRight, v => _settings.PillRight = v),
             SettingsChoice(L.T("Мышь"), "PillMouse", [("always", L.T("Всегда")), ("low", L.T("Когда мало")), ("off", L.T("Нет"))],
                 () => _settings.PillMouse, v => { _settings.PillMouse = v; ApplyMouseSetting(); }),
+            SettingsChoice(L.T("Лимиты Claude"), "PillClaudeLimit", [("always", L.T("Всегда")), ("high", L.T("От 70%")), ("off", L.T("Нет"))],
+                () => _settings.PillClaudeLimit, v => { _settings.PillClaudeLimit = v; _pillStatusKey = ""; }),
             SettingsSwitch(L.T("12-часовой формат времени"), () => _settings.Clock12, v => _settings.Clock12 = v),
             SettingsSwitch(L.T("Показывать секунды"), () => _settings.ClockSeconds, v => _settings.ClockSeconds = v)));
 
@@ -491,6 +493,7 @@ public partial class MainWindow
     private TextBlock? _pillClaude;
     private StackPanel? _pillMouse;
     private TextBlock? _pillMouseText;
+    private TextBlock? _pillLimit;
     private string _pillStatusKey = "";
 
     /// <summary>
@@ -514,6 +517,8 @@ public partial class MainWindow
             _pillMouse.Children.Add(_pillMouseText);
             _pillStatus.Children.Add(_pillNetDot);
             _pillStatus.Children.Add(_pillClaude);
+            _pillLimit = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _pillStatus.Children.Add(_pillLimit);
             _pillStatus.Children.Add(_pillMouse);
             CompactRight.Children.Add(_pillStatus);
         }
@@ -528,7 +533,9 @@ public partial class MainWindow
         var mouse = _settings.PillMouse == "off" ? null : MouseBattery.Latest;
         if (mouse is { Percent: < 0 }) mouse = null;
         if (mouse != null && _settings.PillMouse == "low" && (mouse.Charging || mouse.Percent > LowMouse)) mouse = null;
-        var key = $"{ts?.Up}|{working}|{waiting}|{_settings.ClaudeSidePill}|{mouse}";
+        var limits = ClaudeUsage.Latest;
+        var limit = ClaudeUsage.PillPick(limits, _settings.PillClaudeLimit, DateTime.Now);
+        var key = $"{ts?.Up}|{working}|{waiting}|{_settings.ClaudeSidePill}|{mouse}|{limit}|{limits?.At}";
         if (key == _pillStatusKey) return;
         _pillStatusKey = key;
         _pillNetDot!.Visibility = ts == null ? Visibility.Collapsed : Visibility.Visible;
@@ -537,10 +544,16 @@ public partial class MainWindow
         _pillClaude!.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         _pillClaude.Text = "✳" + (n > 1 ? " " + n : "");
         _pillClaude.Foreground = waiting > 0 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x0A)) : (Brush)FindResource("ClaudeOrange");
+        _pillLimit!.Visibility = limit != null ? Visibility.Visible : Visibility.Collapsed;
+        if (limit is { } lp)
+        {
+            _pillLimit.Margin = new Thickness(n > 0 ? 6 : 0, 0, 0, 0);
+            FillPillLimit(_pillLimit, lp, limits!);
+        }
         _pillMouse!.Visibility = mouse != null ? Visibility.Visible : Visibility.Collapsed;
         if (mouse != null)
         {
-            _pillMouse.Margin = new Thickness(ts != null || n > 0 ? 8 : 0, 0, 0, 0);
+            _pillMouse.Margin = new Thickness(ts != null || n > 0 || limit != null ? 8 : 0, 0, 0, 0);
             _pillMouseText!.Text = mouse.Percent + "%";
             // the colours of the tray widget it replaces: blue charging, red at 15 % and less, yellow at 35 % and less
             _pillMouseText.Foreground = mouse.Charging ? new SolidColorBrush(Color.FromRgb(0x50, 0xC8, 0xFF))
@@ -552,7 +565,7 @@ public partial class MainWindow
                 : mouse.Charging ? L.F("Мышь: {0}%, заряжается", mouse.Percent) : L.F("Мышь: {0}%", mouse.Percent);
         }
         _pillStatus.Margin = new Thickness(0, 0, 8, 0);
-        _pillStatus.Visibility = ts != null || n > 0 || mouse != null ? Visibility.Visible : Visibility.Collapsed;
+        _pillStatus.Visibility = ts != null || n > 0 || limit != null || mouse != null ? Visibility.Visible : Visibility.Collapsed;
         RefitIsland();
     }
 
