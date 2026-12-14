@@ -164,7 +164,59 @@ public class GitStatusTests
     public void ACleanBranchWithoutAnUpstreamIsJustItsName()
     {
         var r = GitStatus.Parse("x", @"C:\x", "# branch.oid abc\n# branch.head main\n");
-        Assert.Equal(("main", 0, 0, 0), (r.Branch, r.Ahead, r.Behind, r.Dirty));
+        Assert.Equal(("main", 0, 0, 0, "abc"), (r.Branch, r.Ahead, r.Behind, r.Dirty, r.Head));
+    }
+}
+
+public class GitHubChecksTests
+{
+    [Theory]
+    [InlineData("https://github.com/thxplss/dynamic-island-windows.git", "thxplss/dynamic-island-windows")]
+    [InlineData("https://github.com/thxplss/dynamic-island-windows", "thxplss/dynamic-island-windows")]
+    [InlineData("git@github.com:thxplss/dynamic-island-windows.git", "thxplss/dynamic-island-windows")]
+    [InlineData("ssh://git@github.com/owner/repo.git", "owner/repo")]
+    [InlineData("https://gitlab.com/owner/repo.git", "")]
+    [InlineData("https://github.com.evil.example/owner/repo", "")]
+    [InlineData("https://github.com/owner/repo/extra", "")]
+    [InlineData("C:\\repos\\local", "")]
+    [InlineData("", "")]
+    public void OnlyGitHubRemotesGiveASlug(string remote, string slug) => Assert.Equal(slug, GitHubChecks.Slug(remote));
+
+    [Fact]
+    public void ARunningRunAndADraftPullRequest()
+    {
+        const string runs = """{"total_count":1,"workflow_runs":[{"id":42,"name":"Build","status":"in_progress","conclusion":null,"html_url":"https://github.com/o/r/actions/runs/42"}]}""";
+        const string pulls = """[{"number":7,"draft":true,"html_url":"https://github.com/o/r/pull/7"}]""";
+        var c = GitHubChecks.Parse(runs, pulls);
+        Assert.Equal(("running", 42L, 7, true, "Build"), (c.Ci, c.RunId, c.PrNumber, c.PrDraft, c.RunName));
+    }
+
+    [Theory]
+    [InlineData("success", "ok")]
+    [InlineData("failure", "failed")]
+    [InlineData("timed_out", "failed")]
+    [InlineData("cancelled", "cancelled")]
+    [InlineData("skipped", "ok")]
+    public void AFinishedRunSaysHowItEnded(string conclusion, string ci)
+    {
+        var runs = "{\"workflow_runs\":[{\"id\":1,\"status\":\"completed\",\"conclusion\":\"" + conclusion + "\",\"html_url\":\"https://github.com/o/r/actions/runs/1\"}]}";
+        Assert.Equal(ci, GitHubChecks.Parse(runs, "[]").Ci);
+    }
+
+    [Fact]
+    public void NoRunsAndNoPullRequestIsNothing()
+    {
+        var c = GitHubChecks.Parse("""{"total_count":0,"workflow_runs":[]}""", null);
+        Assert.Equal(("", 0), (c.Ci, c.PrNumber));
+    }
+
+    [Fact]
+    public void OnlyGitHubPagesAreKeptAsLinks()
+    {
+        const string runs = """{"workflow_runs":[{"id":1,"status":"completed","conclusion":"success","html_url":"https://evil.example/x"}]}""";
+        const string pulls = """[{"number":3,"html_url":"javascript:alert(1)"}]""";
+        var c = GitHubChecks.Parse(runs, pulls);
+        Assert.Equal(("", ""), (c.RunUrl, c.PrUrl));
     }
 }
 

@@ -59,6 +59,8 @@ public sealed class Settings
     /// <summary>The git repositories on Home: one folder per line.</summary>
     public bool HomeGit { get; set; } = true;
     public List<string> GitRepos { get; set; } = [];
+    /// <summary>On the Git tile: the newest GitHub Actions run and the open pull request of each branch, and a notice when a run ends.</summary>
+    public bool GitHubChecks { get; set; } = true;
     /// <summary>A notice when a USB device is plugged in or taken out, with the program that goes with it.</summary>
     public bool UsbAlerts { get; set; } = true;
 

@@ -1055,6 +1055,10 @@
                                Text="Папка репозитория в каждой строке. На главной видно ветку, сколько коммитов не отправлено (↑), не взято (↓) и сколько файлов не закоммичено."/>
                     <TextBox x:Name="GitReposBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="60"
                              VerticalScrollBarVisibility="Auto" LostFocus="GitReposBox_LostFocus"/>
+                    <CheckBox x:Name="GitHubChecksSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="GitHubChecks_Click"
+                              Content="Сборки и PR с GitHub, уведомление, когда сборка закончилась"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Для частых проверок и закрытых репозиториев нужен вход в GitHub CLI (gh auth login) или переменная GH_TOKEN. Без них — раз в 10 минут и только открытые репозитории."/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">

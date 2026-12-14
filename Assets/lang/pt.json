@@ -1277,5 +1277,15 @@
  "Запись на паузе": "Gravação em pausa",
  "Запись продолжается": "Gravação retomada",
  "Область слишком маленькая": "A área é muito pequena",
- "{0} · стоп: Ctrl+Alt+R, пауза: Ctrl+Alt+P": "{0} · parar: Ctrl+Alt+R, pausa: Ctrl+Alt+P"
+ "{0} · стоп: Ctrl+Alt+R, пауза: Ctrl+Alt+P": "{0} · parar: Ctrl+Alt+R, pausa: Ctrl+Alt+P",
+ "Сборка прошла": "A compilação passou",
+ "Сборка упала": "A compilação falhou",
+ "{0}: прошла": "{0}: passou",
+ "{0}: упала": "{0}: falhou",
+ "{0}: отменена": "{0}: cancelada",
+ "{0}: идёт": "{0}: em andamento",
+ "Черновик pull request": "Pull request em rascunho",
+ "Открытый pull request": "Pull request aberta",
+ "Сборки и PR с GitHub, уведомление, когда сборка закончилась": "Compilações e PRs do GitHub, aviso quando uma compilação termina",
+ "Для частых проверок и закрытых репозиториев нужен вход в GitHub CLI (gh auth login) или переменная GH_TOKEN. Без них — раз в 10 минут и только открытые репозитории.": "Verificações frequentes e repositórios privados precisam do GitHub CLI conectado (gh auth login) ou da variável GH_TOKEN. Sem eles: a cada 10 minutos e só repositórios públicos."
 }

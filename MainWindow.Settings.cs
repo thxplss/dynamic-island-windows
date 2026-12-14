@@ -224,6 +224,7 @@ public partial class MainWindow
         HomeClaudeChip.IsChecked = _settings.HomeClaude;
         HomeGitChip.IsChecked = _settings.HomeGit;
         GitReposBox.Text = string.Join(Environment.NewLine, _settings.GitRepos);
+        GitHubChecksSwitch.IsChecked = _settings.GitHubChecks;
         NetHostsBox.Text = string.Join(Environment.NewLine, _settings.NetHosts);
         NetAlertsSwitch.IsChecked = _settings.NetAlerts;
         UsbAlertsSwitch.IsChecked = _settings.UsbAlerts;
