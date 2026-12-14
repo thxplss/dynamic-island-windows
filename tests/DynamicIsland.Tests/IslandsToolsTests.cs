@@ -312,3 +312,32 @@ public class MouseBatteryTests
     [Fact]
     public void TheOnlineQuestionHasItsOwnCheckByte() => Assert.Equal((byte)(85 - 3 - 8), MouseBattery.Packet(3)[16]);
 }
+
+public class SerialLogTests
+{
+    [Fact]
+    public void LinesEndOnCrLfOrALoneCrAndAHalfLineShowsAtOnce()
+    {
+        var s = new DynamicIsland.Views.LineSplitter();
+        Assert.Equal("boot\nready\n# ", s.Push("boot\r\nready\r# ", null));
+        // the LF of a CR LF split across two reads ends nothing more
+        Assert.Equal("ok\n", s.Push("ok\r", null));
+        Assert.Equal("x", s.Push("\nx", null));
+    }
+
+    [Fact]
+    public void ControlBytesShowAsDotsAndEachLineGetsItsTime()
+    {
+        var s = new DynamicIsland.Views.LineSplitter();
+        var t = new DateTime(2026, 12, 14, 19, 5, 1, 250);
+        Assert.Equal("19:05:01.250  a·\tb\n19:05:01.250  c", s.Push("a\u0001\tb\nc", t));
+        Assert.Equal("\n", s.EndLine());
+        Assert.Equal("", s.EndLine());
+    }
+
+    [Theory]
+    [InlineData("COM3", 3)]
+    [InlineData("COM12", 12)]
+    [InlineData("/dev/ttyUSB0", int.MaxValue)]
+    public void PortsSortByTheirNumber(string name, int n) => Assert.Equal(n, DynamicIsland.Views.SerialLog.PortNumber(name));
+}
