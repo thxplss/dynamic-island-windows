@@ -1560,5 +1560,6 @@
  "Утренняя карточка: дата и первая встреча": "Morning card: the date and the first meeting",
  "Музыка, таймер, буфер обмена и заметки работают сразу — их включать не нужно.": "Music, the timer, the clipboard and notes work right away: there is nothing to turn on.",
  "Время, месяц, дела и музыка": "Time, the month, to-dos and music",
- "Статус": "Status"
+ "Статус": "Status",
+  "Запись не завершилась за 12 секунд, файл может быть повреждён": "The recording did not finish within 12 seconds, the file may be damaged"
 }

@@ -1513,5 +1513,6 @@
  "Утренняя карточка: дата и первая встреча": "Tarjeta matinal: la fecha y la primera reunión",
  "Музыка, таймер, буфер обмена и заметки работают сразу — их включать не нужно.": "La música, el temporizador, el portapapeles y las notas funcionan enseguida: no hay que activar nada.",
  "Время, месяц, дела и музыка": "La hora, el mes, las tareas y la música",
- "Статус": "Estado"
+ "Статус": "Estado",
+  "Запись не завершилась за 12 секунд, файл может быть повреждён": "La grabación no terminó en 12 segundos, el archivo puede estar dañado"
 }
