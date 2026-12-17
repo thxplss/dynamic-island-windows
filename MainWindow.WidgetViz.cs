@@ -78,7 +78,7 @@ public partial class MainWindow
         bool page = _mode == Mode.Expanded && TabMusic.IsChecked == true && (MusicBars.IsVisible || MusicWave.IsVisible);
         bool views = widget || pill || page;
         if (_vizDemo != null) { if (views && !_vizTimer.IsEnabled) _vizTimer.Start(); return; }
-        bool want = views && _lastMedia?.IsPlaying == true && !_fullscreenHidden && !_gameMode
+        bool want = views && MusicVizStyle != null && _lastMedia?.IsPlaying == true && !_fullscreenHidden
                     && (DateTime.Now - _viz.FailedAt).TotalSeconds > 30;
 #if DEBUG
         want &= !_testNoSound;

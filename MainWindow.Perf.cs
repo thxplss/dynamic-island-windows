@@ -142,7 +142,7 @@ public partial class MainWindow
         if (mb - _memBase < 150) return;
         string page = _mode == Mode.Expanded ? CurrentPage.Name : _mode.ToString();
         Log.Write($"memory: {mb} MB (+{mb - _memBase} in {(now - _memBaseAt) / 1000} s), managed {GC.GetTotalMemory(false) / 1048576} MB: {page}, " +
-                  $"music player {(_musicWeb != null ? "open" : "closed")}, snowfall {(_snowfall != null ? "on" : "off")}, widgets {_widgets.Count}, " +
+                  $"music player {(_musicWeb != null ? "open" : "closed")}, widgets {_widgets.Count}, " +
                   $"pictures in the clipboard {_clips.Count(c => c.Image != null)}, windows {Application.Current.Windows.Count}");
         _memBase = mb; _memBaseAt = now;
     }

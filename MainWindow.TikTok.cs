@@ -327,8 +327,8 @@ public partial class MainWindow
         await At(42.9);
         Caption("tabs");
         _camTarget = () => On(TabStrip, 2.3, 40);
-        Pointer(TabWeather, 0.5, 0.6);
-        await At(44.4); TabWeather.IsChecked = true;
+        Pointer(TabChat, 0.5, 0.6);
+        await At(44.4); TabChat.IsChecked = true;
         Pointer(TabTimer, 0.5, 0.6);
         await At(45.7); TabTimer.IsChecked = true;
         Pointer(TabMusic, 0.5, 0.6);

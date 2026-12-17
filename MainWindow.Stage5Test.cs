@@ -78,20 +78,20 @@ public partial class MainWindow
         System.Windows.Media.CompositionTarget.Rendering -= Watch;
         await Task.Delay(1500);
 
-        bool hide0 = _settings.HideInFullscreen, stats0 = _settings.GameStats;
-        _settings.HideInFullscreen = true; _settings.GameStats = false; _testFullscreen = true; WatchFullscreen();
+        bool hide0 = _settings.HideInFullscreen;
+        _settings.HideInFullscreen = true; _testFullscreen = true; WatchFullscreen();
         await Task.Delay(2000);
         long f0 = _islandFrames;
         var cpu0 = CpuTime();
         var sw = Stopwatch.StartNew();
         await Task.Delay(5000);
         double core = (CpuTime() - cpu0).TotalMilliseconds / sw.Elapsed.TotalMilliseconds * 100;
-        Check($"a full-screen program in front: hidden ({_fullscreenHidden}), island frames in 5 s {_islandFrames - f0}, glass covering {_frostCovers}, snowfall seen {_desktopSeen}, CPU {core:0.0}% of one core",
-              _fullscreenHidden && _islandFrames - f0 == 0 && !_frostCovers);   // (the snowfall also asks which window is in front: the desktop clicked keeps it)
+        Check($"a full-screen program in front: hidden ({_fullscreenHidden}), island frames in 5 s {_islandFrames - f0}, glass covering {_frostCovers}, CPU {core:0.0}% of one core",
+              _fullscreenHidden && _islandFrames - f0 == 0 && !_frostCovers);
         _testFullscreen = false; WatchFullscreen();
         await Task.Delay(1500);
         Check($"the full-screen program gone: the island is back (hidden {_fullscreenHidden}, {Root.Visibility}, {Where()})", !_fullscreenHidden && Root.Visibility == Visibility.Visible && Settled());
-        _settings.HideInFullscreen = hide0; _settings.GameStats = stats0;
+        _settings.HideInFullscreen = hide0;
         Log.Write($"scenarios: {(failed == 0 ? "all ok" : failed + " failed")}");
         Application.Current.Shutdown();
     }

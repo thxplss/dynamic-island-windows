@@ -283,7 +283,7 @@ public partial class MainWindow
         o.Scale = Math.Clamp(o.Scale, 80, 130);
         o.Extra = Math.Clamp(o.Extra, PillExtraMin, PillExtraMax);
         if (o.PillClock is not ("time" or "timedate" or "date" or "custom")) o.PillClock = "time";
-        if (o.PillRight is not ("weather" or "battery" or "none")) o.PillRight = "weather";
+        if (o.PillRight is not ("status" or "battery" or "none")) o.PillRight = "status";
         if (o.TabIcons is not ("hover" or "always")) o.TabIcons = "hover";
         if (!Views.CharacterView.All.Any(c => c.Id == o.Character)) o.Character = "eyes";
         o.Font = (o.Font ?? "").Length > 64 ? "" : o.Font ?? "";

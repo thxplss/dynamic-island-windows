@@ -75,7 +75,7 @@ public partial class MainWindow
             double worst = double.MaxValue;
             void Watch(object? s, EventArgs e) => worst = Math.Min(worst, Gap());
             CompositionTarget.Rendering += Watch;
-            TabWeather.IsChecked = true;
+            TabCalendar.IsChecked = true;
             await Task.Delay(900);
             TabHome.IsChecked = true;
             await Task.Delay(900);

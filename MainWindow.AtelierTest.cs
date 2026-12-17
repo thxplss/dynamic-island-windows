@@ -32,7 +32,7 @@ public partial class MainWindow
         try
         {
             _settings.Atelier.Clear();
-            _settings.Roundness = 100; _settings.IslandScale = 100; _settings.PillExtra = 0; _settings.TabIcons = "hover"; _settings.PillRight = "weather";
+            _settings.Roundness = 100; _settings.IslandScale = 100; _settings.PillExtra = 0; _settings.TabIcons = "hover"; _settings.PillRight = "status";
             ApplyIslandScale();
             ApplyLook();
             var start = AtelierNow();
@@ -153,7 +153,7 @@ public partial class MainWindow
             await Task.Delay(400);
             Chip(L.T("Ничего")).IsChecked = true;
             await Task.Delay(400);
-            Check("the right side: nothing", _settings.PillRight == "none" && CompactWeather.Visibility != Visibility.Visible);
+            Check("the right side: nothing", _settings.PillRight == "none" && EqBars.Visibility != Visibility.Visible);
 
             // the tabs: the island opens (not on the chat), the icons come out; the Music tab gets another icon, in pink
             Chip(L.T("Вкладки")).IsChecked = true;
@@ -214,15 +214,15 @@ public partial class MainWindow
             Check("picks: the clock", AtelierPartAt(CompactTime, out _) == "clock");
             Check("picks: the cover", AtelierPartAt(MiniArt, out _) == "cover");
             Check("picks: the character", AtelierPartAt(Character, out _) == "character");
-            Check("picks: the right side", AtelierPartAt(CompactTemp, out _) == "right");
+            Check("picks: the right side", AtelierPartAt(EqBars, out _) == "right");
             Check("picks: a tab, that one", AtelierPartAt(TabMusic, out var tb) == "tabs" && tb == TabMusic);
             Check("picks: a tile", tile?.Child != null && AtelierPartAt(tile.Child, out _) == "tiles");
             Check("picks: the pill elsewhere on it", AtelierPartAt(LiveSlot, out _) == "pill");
             // the real path: the press tunnels down from the island's root (which re-raises it as the left button's), picks there, goes no further
             var down = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent };
-            TabWeather.RaiseEvent(down);
+            TabCalendar.RaiseEvent(down);
             await Task.Delay(300);
-            Check("a press on the Weather tab picks it, and is taken", _atelierPart == "tabs" && _atelierTab == "TabWeather" && down.Handled);
+            Check("a press on the Calendar tab picks it, and is taken", _atelierPart == "tabs" && _atelierTab == "TabCalendar" && down.Handled);
 
             // Ctrl+Z, step by step, back to where it started
             int steps = 0;

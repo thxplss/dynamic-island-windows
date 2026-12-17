@@ -32,14 +32,13 @@ public partial class MainWindow
     private void BeginDemo()
     {
         Settings.ReadOnly = true;
-        _settings.Hidden = false;
+        _place.Hidden = false;
         _settings.DarkTheme = true;
         _settings.LiquidWaves = false;
         _fakeCursor = new Native.POINT { X = -20000, Y = -20000 }; // ignore the real mouse while shooting
         _settings.Glass = false; // the frost would show the real desktop: keep screenshots clean
         _settings.CaptureHidden = false; // screen recordings of the demo must see the island
         _settings.Docked = Environment.GetCommandLineArgs().Contains("--docked");
-        _settings.City = "London";
         _settings.Reminders =
         [
             new Reminder { Title = D("Созвон с командой", "Team call"), When = DateTime.Today.AddHours(DateTime.Now.Hour + 1).AddMinutes(30) },
@@ -186,7 +185,7 @@ public partial class MainWindow
         _pinnedOpen = true;
         var tabs = new (RadioButton Tab, string Name)[]
         {
-            (TabHome, "home"), (TabMusic, "music"), (TabWeather, "weather"), (TabTimer, "timer"),
+            (TabHome, "home"), (TabMusic, "music"), (TabTimer, "timer"),
             (TabClip, "clipboard"), (TabNotes, "notes"), (TabCalendar, "calendar"), (TabSystem, "system"), (TabSettings, "settings"),
         };
         foreach (var (tab, name) in tabs)

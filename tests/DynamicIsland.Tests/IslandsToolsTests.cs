@@ -1,0 +1,244 @@
+using DynamicIsland.Services;
+using Xunit;
+
+namespace DynamicIsland.Tests;
+
+public class IslandsToolsTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 11, 12, 0, 0);
+
+    [Fact]
+    public void SessionWorksThenWaitsThenFinishes()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "UserPromptSubmit", at: T0);
+        Assert.Equal(SessionState.Working, ClaudeSessions.Snapshot(T0).Single().State);
+
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "PermissionRequest", at: T0.AddSeconds(30));
+        var waiting = ClaudeSessions.Snapshot(T0.AddSeconds(31)).Single();
+        Assert.Equal(SessionState.Waiting, waiting.State);
+        Assert.Equal(T0.AddSeconds(30), waiting.Since);
+
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "PermissionAnswered", at: T0.AddSeconds(40));
+        Assert.Equal(SessionState.Working, ClaudeSessions.Snapshot(T0.AddSeconds(41)).Single().State);
+
+        ClaudeSessions.Apply("s1", "atoll", "Claude Code", "Stop", at: T0.AddMinutes(2));
+        Assert.Equal(SessionState.Done, ClaudeSessions.Snapshot(T0.AddMinutes(2)).Single().State);
+    }
+
+    [Fact]
+    public void WaitingSessionsComeFirstAndOldFinishedOnesGo()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("a", "alpha", "Claude Code", "Stop", at: T0);
+        ClaudeSessions.Apply("b", "beta", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("c", "gamma", "Claude Code", "Notification", "idle_prompt", at: T0);
+        Assert.Equal(["gamma", "beta", "alpha"], ClaudeSessions.Snapshot(T0.AddMinutes(1)).Select(s => s.Project));
+        // a finished session leaves after half an hour, one that works stays
+        Assert.Equal(["gamma", "beta"], ClaudeSessions.Snapshot(T0.AddMinutes(31)).Select(s => s.Project));
+        ClaudeSessions.Apply("b", "beta", "Claude Code", "Gone", at: T0.AddMinutes(32));
+        Assert.Equal(["gamma"], ClaudeSessions.Snapshot(T0.AddMinutes(32)).Select(s => s.Project));
+    }
+
+    [Fact]
+    public void AnOtherNotificationDoesNotChangeTheState()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Notification", "auth_success", at: T0.AddSeconds(5));
+        Assert.Equal(SessionState.Working, ClaudeSessions.Snapshot(T0.AddSeconds(6)).Single().State);
+    }
+
+    [Theory]
+    [InlineData(@"\\?\USB#VID_0483&PID_5740#8D9C4E5D5231#{a5dcbf10-6530-11d2-901f-00c04fb951ed}", "0483", "5740", "8D9C4E5D5231")]
+    [InlineData(@"\\?\USB#VID_303a&PID_1001&MI_02#7&2a9b1f#{a5dcbf10-6530-11d2-901f-00c04fb951ed}", "303A", "1001", "7&2a9b1f")]
+    public void UsbPathGivesTheDevice(string path, string vid, string pid, string instance)
+    {
+        Assert.True(UsbWatch.ParsePath(path, out var v, out var p, out var i));
+        Assert.Equal((vid, pid, instance), (v, p, i));
+    }
+
+    [Fact]
+    public void ARandomPathIsNotADevice() => Assert.False(UsbWatch.ParsePath(@"\\?\HID#nothing", out _, out _, out _));
+
+    [Theory]
+    [InlineData("100.70.1.2", true)]
+    [InlineData("ardal-kb", true)]
+    [InlineData("host.example.com", true)]
+    [InlineData("fd7a:115c::1", true)]
+    [InlineData("a & calc", false)]
+    [InlineData("x;y", false)]
+    [InlineData("", false)]
+    public void OnlyHostNamesGoIntoCommands(string host, bool safe) => Assert.Equal(safe, MainWindow.SafeHost(host));
+
+    [Fact]
+    public void SecondIslandHasItsOwnPlace()
+    {
+        var s = new Settings { CenterX = 10, Top = 1 };
+        var first = new WindowPlace(s, false);
+        var second = new WindowPlace(s, true);
+        second.CenterX = 2000;
+        second.Hidden = true;
+        Assert.Equal(10, first.CenterX);
+        Assert.False(first.Hidden);
+        Assert.Equal(2000, s.Second.CenterX);
+        Assert.False(second.PlacePerApp);
+    }
+}
+
+public class AmbientTests
+{
+    [Fact]
+    public void LooksStepAsideWhileAnIslandMovesAndComeBackAfter()
+    {
+        Assert.False(Services.Ambient.Moving);
+        Services.Ambient.MoveStarted();
+        Services.Ambient.MoveStarted();   // both islands
+        Assert.True(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();
+        Assert.True(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();
+        Assert.False(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();     // one too many never leaves it negative
+        Services.Ambient.MoveStarted();
+        Assert.True(Services.Ambient.Moving);
+        Services.Ambient.MoveEnded();
+    }
+}
+
+[Collection("NetStatus")]
+public class NetAlertTests
+{
+    private static List<NetAlert> Look(string label, bool ok)
+    {
+        var alerts = new List<NetAlert>();
+        NetStatus.Judge(label, ok, "", alerts);
+        return alerts;
+    }
+
+    [Fact]
+    public void AHostThatIsDownWhenTheIslandStartsIsNotNews()
+    {
+        NetStatus.Forget();
+        Assert.Empty(Look("kb", false));          // the first look: it only learns
+        NetStatus._seeding = false;
+        for (int i = 0; i < 6; i++) Assert.Empty(Look("kb", false));   // and stays quiet while it stays down
+        var back = Look("kb", true);
+        Assert.Equal([new NetAlert("kb", true)], back);   // coming back is told
+    }
+
+    [Fact]
+    public void LostIsToldAfterThreeFailedLooksOnce()
+    {
+        NetStatus.Forget();
+        NetStatus._seeding = false;
+        Assert.Empty(Look("a", false));
+        Assert.Empty(Look("a", false));
+        Assert.Equal([new NetAlert("a", false)], Look("a", false));
+        Assert.Empty(Look("a", false));           // not again while it stays down
+    }
+
+    [Fact]
+    public void ADeviceThatComesAndGoesIsNotToldAgainAndAgain()
+    {
+        NetStatus.Forget();
+        NetStatus._seeding = false;
+        for (int i = 0; i < 3; i++) Look("flaky", false);          // lost: told
+        Assert.Equal([new NetAlert("flaky", true)], Look("flaky", true));   // back: told
+        for (int i = 0; i < 3; i++) Assert.Empty(Look("flaky", false));    // down again within ten minutes: quiet
+        Assert.Empty(Look("flaky", true));                          // and nothing to take back
+    }
+}
+
+public class GitStatusTests
+{
+    [Fact]
+    public void ReadsBranchAheadBehindAndDirtyFiles()
+    {
+        const string text = "# branch.oid abc\n# branch.head dual-monitor\n# branch.upstream origin/dual-monitor\n# branch.ab +5 -2\n1 .M N... 100644 100644 100644 a b MainWindow.cs\n? new.txt\n";
+        var r = GitStatus.Parse("atoll", @"C:\x\atoll", text);
+        Assert.Equal(("dual-monitor", 5, 2, 2, true), (r.Branch, r.Ahead, r.Behind, r.Dirty, r.Ok));
+    }
+
+    [Fact]
+    public void ACleanBranchWithoutAnUpstreamIsJustItsName()
+    {
+        var r = GitStatus.Parse("x", @"C:\x", "# branch.oid abc\n# branch.head main\n");
+        Assert.Equal(("main", 0, 0, 0), (r.Branch, r.Ahead, r.Behind, r.Dirty));
+    }
+}
+
+public class UsbPortTests
+{
+    [Fact]
+    public void ARandomPathHasNoPort() => Assert.Equal("", UsbWatch.PortName(@"\\?\HID#nothing"));
+
+    [Fact]
+    public void ADeviceTheRegistryHasNeverSeenHasNoPort() =>
+        Assert.Equal("", UsbWatch.PortName(@"\\?\USB#VID_FFFF&PID_FFFF#NOSUCHSERIAL#{a5dcbf10-6530-11d2-901f-00c04fb951ed}"));
+
+    [Fact]
+    public void ABoardThisPcHasSeenGivesItsComPort()
+    {
+        // an STM32 virtual COM port the owner has plugged in before (flight controllers): it is in the registry with a port name
+        var port = UsbWatch.PortName(@"\\?\USB#VID_0483&PID_5740#205A348E5531#{a5dcbf10-6530-11d2-901f-00c04fb951ed}");
+        if (port.Length == 0) return;   // another PC: nothing to check
+        Assert.Matches("^COM[0-9]+$", port);
+    }
+}
+
+public class SessionRunTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 11, 12, 0, 0);
+
+    [Fact]
+    public void ARunRemembersHowLongItTookEvenAfterWaitingForYou()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("s", "p", "Claude Code", "PermissionRequest", at: T0.AddMinutes(3));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "PermissionAnswered", at: T0.AddMinutes(4));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Stop", at: T0.AddMinutes(12));
+        var s = ClaudeSessions.Snapshot(T0.AddMinutes(12)).Single();
+        Assert.Equal(SessionState.Done, s.State);
+        Assert.Equal(TimeSpan.FromMinutes(12), s.Ran);
+    }
+
+    [Fact]
+    public void ANewPromptStartsANewRun()
+    {
+        ClaudeSessions.Clear();
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0);
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Stop", at: T0.AddMinutes(5));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "UserPromptSubmit", at: T0.AddMinutes(20));
+        ClaudeSessions.Apply("s", "p", "Claude Code", "Stop", at: T0.AddMinutes(21));
+        Assert.Equal(TimeSpan.FromMinutes(1), ClaudeSessions.Snapshot(T0.AddMinutes(21)).Single().Ran);
+    }
+}
+
+public class SpotifySignInTests
+{
+    [Fact]
+    public void TheChallengeIsTheOneOfTheRfcExample()
+    {
+        // RFC 7636, appendix B
+        Assert.Equal("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", SpotifyApi.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"));
+    }
+
+    [Fact]
+    public void AVerifierIsLongEnoughAndUsesOnlyTheAllowedCharacters()
+    {
+        var v = SpotifyApi.NewVerifier();
+        Assert.InRange(v.Length, 43, 128);
+        Assert.Matches("^[A-Za-z0-9_-]+$", v);
+        Assert.NotEqual(v, SpotifyApi.NewVerifier());
+    }
+
+    [Fact]
+    public void TheReturnOfTheBrowserGivesCodeAndState()
+    {
+        var (code, state, error) = SpotifyApi.ParseCallback("GET /callback?code=abc123&state=xyz HTTP/1.1");
+        Assert.Equal(("abc123", "xyz", null), (code, state, error));
+        Assert.Equal("access_denied", SpotifyApi.ParseCallback("GET /callback?error=access_denied&state=xyz HTTP/1.1").Error);
+    }
+}

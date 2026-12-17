@@ -12,7 +12,8 @@ namespace DynamicIsland;
 /// </summary>
 public partial class MainWindow
 {
-    private readonly TimerService _timer = new();
+    /// <summary>One timer for both islands: the second island uses the first one's, so it runs, pauses and rings on both.</summary>
+    private TimerService _timer = new();
     private readonly DownloadWatcher _downloads = new();
     private readonly CalendarService _calendar = new();
     private readonly SystemStats _stats = new();
@@ -24,7 +25,7 @@ public partial class MainWindow
     private readonly HashSet<string> _eventNotified = [];
     private int _unread;
     private int _slowCount;
-    private bool _focusByPomodoro;
+    private static bool _focusByPomodoro;   // the focus mode started by the pomodoro is one per PC too
     private bool _downloadsBusy, _callProbeBusy, _progressBusy;
     private int _callMisses;
     private readonly AudioService _audioProbe = new();   // used on background threads only
@@ -32,26 +33,35 @@ public partial class MainWindow
 
     private void InitExtras()
     {
-        FocusMode.RecoverAfterCrash();
+        if (!IsSecond) FocusMode.RecoverAfterCrash();
         TimerService.Work = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroWorkMin, 5, 90));
         TimerService.ShortBreak = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroBreakMin, 5, 30));
         TimerService.LongBreak = TimeSpan.FromMinutes(Math.Clamp(_settings.PomodoroLongMin, 10, 45));
-        _timer.WorkDone += () =>
+        // both islands hear the timer; the sound, the count of the day and the focus mode are the first island's alone
+        Action workDone = () =>
         {
+            if (IsSecond) return;
             (_settings.PomodoroCountedOn, _settings.PomodoroDone) = PomodoroCount.Add(_settings.PomodoroCountedOn, _settings.PomodoroDone, DateTime.Now);
             if (!Settings.ReadOnly) _settings.Save();
         };
-        _timer.Finished += (title, text) =>
+        Action<string, string> finished = (title, text) =>
         {
-            PlayChime();
-            if (_timer.Kind == TimerKind.Pomodoro && _settings.PomodoroFocus)
+            if (!IsSecond)
             {
-                if (_timer.PomodoroWork) { FocusMode.Start(TimerService.Work); _focusByPomodoro = true; }
-                else if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
+                PlayChime();
+                if (_timer.Kind == TimerKind.Pomodoro && _settings.PomodoroFocus)
+                {
+                    if (_timer.PomodoroWork) { FocusMode.Start(TimerService.Work); _focusByPomodoro = true; }
+                    else if (_focusByPomodoro) { FocusMode.End(); _focusByPomodoro = false; }
+                }
             }
             ShowToast("", title, text, () => OpenTab(TabTimer), (Brush)FindResource("Accent"), ms: 6000, keep: true);
             RenderTimer();
         };
+        var timer = _timer;
+        timer.WorkDone += workDone;
+        timer.Finished += finished;
+        Closed += (_, _) => { timer.WorkDone -= workDone; timer.Finished -= finished; };
         _downloads.Completed += path => Dispatcher.BeginInvoke(() => ShowToast("", L.T("Загрузка завершена"), Path.GetFileName(path),
             () => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true }),
             (Brush)FindResource("AccentBlue"), ms: 5000, keep: true));
@@ -63,9 +73,12 @@ public partial class MainWindow
         };
         Safely("shell hook", InitShellHook);
         Safely("check page", InitSelfCheck);
-        Safely("widgets", InitWidgets);
+        if (!IsSecond)   // desktop widgets and the first-run steps are once per PC
+        {
+            Safely("widgets", InitWidgets);
+            Safely("welcome", InitWelcome);
+        }
         Safely("system settings", WatchSystemSettings);
-        Safely("welcome", InitWelcome);
 
         Safely("timer page", InitTimerPage);
         IcsBox.Text = _settings.CalendarIcs;
@@ -99,11 +112,6 @@ public partial class MainWindow
         var lives = new List<(string Id, string? Icon, string? Text, double Ring, Brush Brush)>();
         if (!_recording.IsRecording)   // recording owns the pill (red dot + elapsed, see OnTick)
         {
-            if (_gameMode && _stats.Last is { } gs)
-            {
-                if (_gameText == null || _tickCount % 4 == 0) _gameText = GameStatsText(gs);   // once a second: every change redraws the window over the game
-                lives.Add(("game", "\uE7FC", _gameText, -1, ringBrush));
-            }
             if (_timer.Active)
             {
                 var b = _timer.Kind == TimerKind.Pomodoro && !_timer.PomodoroWork ? (Brush)FindResource("AccentBlue") : ringBrush;
@@ -149,6 +157,7 @@ public partial class MainWindow
         UpdateSplit(other.Id, other.Icon, other.Ring, other.Brush);
         UpdateLiveDots(pick.Id);
         UpdateDiscordPill();
+        UpdateClaudePill();
 
         LiveSlot.Visibility = icon != null ? Visibility.Visible : Visibility.Collapsed;
         if (icon != null)
@@ -195,8 +204,8 @@ public partial class MainWindow
         UnreadText.Text = _unread > 99 ? "99+" : _unread.ToString();
         if (text != null && text.Length > 18)   // keep the pill compact
         {
-            CompactWeather.Visibility = Visibility.Collapsed;
             if (_pillBattery != null) _pillBattery.Visibility = Visibility.Collapsed;
+            if (_pillStatus != null) { _pillStatus.Visibility = Visibility.Collapsed; _pillStatusKey = ""; }
         }
 
         if (_mode == Mode.Compact && !_hidden)
@@ -264,7 +273,6 @@ public partial class MainWindow
 
     private async Task SlowTick()
     {
-        NewYearMinute();
         if (_slowCount % 15 == 7) WatchMemory();
         CheckAlarms();
         WatchDay();
@@ -281,7 +289,7 @@ public partial class MainWindow
             _downloadsBusy = true;
             _ = Task.Run(() => { try { _downloads.Poll(); } catch (Exception ex) { Log.Error("downloads: poll", ex); } }).ContinueWith(_ => _downloadsBusy = false);
         }
-        if (_settings.ShowProgress && !_gameMode && _demoMedia == null && !_progressBusy)
+        if (_settings.ShowProgress && _demoMedia == null && !_progressBusy)
         {
             _progressBusy = true;
             _ = Task.Run(_progress.Scan).ContinueWith(t =>
@@ -348,7 +356,7 @@ public partial class MainWindow
         bool systemVisible = _mode == Mode.Expanded && TabSystem.IsChecked == true;
         // the pill's own line shows the load or the temperatures: read them for it too (the sensors every few seconds)
         bool pillTemps = PillWants("cputemp", "gputemp") && _slowCount % 4 == 0;
-        if ((_gameMode || systemVisible || pillTemps || PillWants("cpu", "gpu", "ram")) && !_statsBusy)
+        if ((systemVisible || pillTemps || PillWants("cpu", "gpu", "ram")) && !_statsBusy)
         {
             _statsBusy = true;
             await Task.Run(_stats.Sample);
@@ -429,6 +437,7 @@ public partial class MainWindow
     /// </summary>
     private void CheckReminders(DateTime now)
     {
+        if (IsSecond) return;   // a reminder rings once, on the first island
         if (!_settings.RemindersRingOnce)
         {
             // the first start of this version: those whose time has passed were rung by the one before
@@ -440,10 +449,15 @@ public partial class MainWindow
         if (due.Count == 0) return;
         foreach (var r in due) r.Notified = true;
         _settings.Save();
+        PlayChime();   // once; the notices go to every island
+        foreach (var w in Application.Current.Windows.OfType<MainWindow>()) w.ShowReminders(due, now);
+    }
+
+    private void ShowReminders(List<Reminder> due, DateTime now)
+    {
         var warm = (Brush)FindResource("Warm");
         void Open() => OpenTab(TabCalendar);
         var late = due.Where(r => now - r.When > TimeSpan.FromMinutes(2)).ToList();
-        PlayChime();
         foreach (var r in due.Except(late))
             ShowToast("", L.T("Напоминание"), r.Title, Open, warm, ms: 8000, keep: true);
         if (late.Count == 1)
@@ -541,7 +555,7 @@ public partial class MainWindow
             // never leave "Проверяю…" hanging
             var readings = await Task.WhenAny(check, Task.Delay(6000)) == check ? check.Result : [];
             bool g435 = await Task.Run(() => HeadsetBattery.HasDevice(0x0ACB));
-            var lines = readings.Select(x => $"{x.Device}: {x.Percent}%{(x.Charging ? " ⚡" : "")}").Concat(PhoneLines()).ToList();
+            var lines = readings.Select(x => $"{x.Device}: {x.Percent}%{(x.Charging ? " ⚡" : "")}").ToList();
             BatteryText.Text = lines.Count > 0
                 ? string.Join("\n", lines)
                 : g435
@@ -550,51 +564,6 @@ public partial class MainWindow
             if (_demoMedia != null) BatteryText.Text = L.T("Нет устройств, которые сообщают заряд.");
             Remeasure();
         }
-    }
-
-    // ================================================================ phones and tablets over Wi-Fi
-
-    private void InitPhones()
-    {
-        if (!_settings.PhoneBattery)
-        {
-            PhoneHint.Visibility = Visibility.Collapsed;
-            return;
-        }
-        if (string.IsNullOrEmpty(_settings.PhoneBatteryToken))
-        {
-            _settings.PhoneBatteryToken = PhoneBattery.NewToken();
-            _settings.Save();
-        }
-        PhoneBattery.Changed += () => Dispatcher.BeginInvoke(() =>
-        {
-            _batteryAt = default;   // the next look at the tab shows the new reading at once
-            if (_mode == Mode.Expanded && TabSystem.IsChecked == true) _ = RefreshSystemAsync(full: true);
-        });
-        PhoneBattery.Start(_settings.PhoneBatteryToken);
-    }
-
-    private static IEnumerable<string> PhoneLines()
-    {
-        foreach (var d in PhoneBattery.Devices)
-        {
-            var age = DateTime.Now - d.At;
-            string when = age >= TimeSpan.FromHours(1) ? " · " + L.F("{0} ч назад", (int)age.TotalHours)
-                : age >= TimeSpan.FromMinutes(15) ? " · " + L.F("{0} мин назад", (int)age.TotalMinutes)
-                : "";
-            yield return $"{d.Name}: {d.Percent}%{(d.Charging ? " ⚡" : "")}{when}";
-        }
-    }
-
-    private async void PhoneHint_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-        var address = PhoneBattery.Address(_settings.PhoneBatteryToken) + "&name=iPhone&level=50&charging=0";
-        try { Clipboard.SetText(address); }
-        catch (Exception ex) { Log.Write("phones: clipboard: " + ex.Message); }
-        PhoneHint.Text = address;
-        await Task.Delay(8000);
-        PhoneHint.Text = L.T("Телефон по Wi-Fi: нажмите, чтобы скопировать адрес");
     }
 
     private void MicMute_Click(object sender, RoutedEventArgs e)

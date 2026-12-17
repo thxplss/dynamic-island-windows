@@ -3,27 +3,16 @@ using System.Globalization;
 namespace DynamicIsland.Services;
 
 /// <summary>
-/// What the morning card says and when the evening offers an alarm. Pure: the caller gives the time, the weather,
+/// What the morning card says and when the evening offers an alarm. Pure: the caller gives the time,
 /// the events and the alarms.
 /// </summary>
 public static class DayPlan
 {
-    /// <summary>The morning card: a greeting with the weather, what the weather will do (or the date), today's first meeting.</summary>
-    public static (string Title, string Text, CalendarService.Event? First) Morning(DateTime now, WeatherData? weather, IEnumerable<CalendarService.Event> events, CultureInfo culture)
+    /// <summary>The morning card: a greeting with the date, today's first meeting.</summary>
+    public static (string Title, string Text, CalendarService.Event? First) Morning(DateTime now, IEnumerable<CalendarService.Event> events, CultureInfo culture)
     {
         string title = L.T("Доброе утро");
-        string text;
-        if (weather != null)
-        {
-            var sky = WeatherService.Describe(weather.Code);
-            if (sky.Length > 1) sky = char.ToLower(sky[0], culture) + sky[1..];
-            title += $" · {(int)Math.Round(weather.Temp)}°, {sky}";
-            text = WeatherAdvice.Build(weather, now.ToUniversalTime() + weather.UtcOffset);   // its hours are the place's own
-        }
-        else
-        {
-            text = now.ToString("dddd, d MMMM", culture);
-        }
+        string text = now.ToString("dddd, d MMMM", culture);
         var first = events.Where(e => !e.AllDay && !e.IsReminder && e.Start.Date == now.Date && (e.End ?? e.Start.AddMinutes(15)) > now)
                           .OrderBy(e => e.Start).FirstOrDefault();
         return (title, text, first);

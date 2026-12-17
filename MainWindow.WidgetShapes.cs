@@ -39,8 +39,8 @@ public partial class MainWindow
     /// <summary>The shapes a widget was designed in (the others are made from these).</summary>
     private static string NativeSizes(string id) => id switch
     {
-        "music" or "weather" or "photos" or "notes" or "system" or "breathe" => "SML",
-        "clock" => "SL", "calendar" or "sun" => "SM", "month" or "worldclock" => "ML",
+        "music" or "photos" or "notes" or "system" or "breathe" => "SML",
+        "clock" => "SL", "calendar" => "SM", "month" or "worldclock" => "ML",
         "todo" or "reminders" or "clipboard" or "launcher" or "top" => "ML",
         "calc" => "L", "folder" => "SMTLWG",
         _ => "SM",
@@ -52,7 +52,7 @@ public partial class MainWindow
     /// clipboard, cities…) stretch instead: a bigger card shows more of them.
     /// </summary>
     private static readonly HashSet<string> ZoomWidgets =
-        ["clock", "calendar", "sun", "countdown", "timer", "stopwatch", "focus", "cpu", "gpu", "ram", "net", "battery", "water", "moon", "tree", "calc", "month"];
+        ["clock", "calendar", "countdown", "timer", "stopwatch", "focus", "cpu", "gpu", "ram", "net", "battery", "water", "moon", "tree", "calc", "month"];
 
     /// <summary>The design a widget is drawn from, larger or smaller, in this shape (null: built for the shape itself).</summary>
     private static WidgetSize? ZoomFrom(string id, WidgetSize shape)

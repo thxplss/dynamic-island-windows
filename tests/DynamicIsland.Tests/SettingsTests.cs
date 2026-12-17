@@ -28,7 +28,7 @@ public class SettingsTests : IDisposable
     [Fact]
     public void AFileHeldAtStartIsNeverWrittenOverWithDefaults()
     {
-        var mine = new Settings { City = "Одесса" };
+        var mine = new Settings { Font = "Одесса" };
         mine.Reminders.Add(new Reminder { Title = "Позвонить", When = new DateTime(2030, 1, 1, 9, 0, 0) });
         mine.Save();
         Settings fresh;
@@ -36,14 +36,14 @@ public class SettingsTests : IDisposable
         Assert.Empty(fresh.Reminders);
         Assert.False(fresh.Save());   // on exit, as the app does
         var back = Settings.Load();
-        Assert.Equal("Одесса", back.City);
+        Assert.Equal("Одесса", back.Font);
         Assert.Single(back.Reminders);
     }
 
     [Fact]
     public void ASaveThatFailsSaysSoAndIsWrittenOnceTheFileIsFree()
     {
-        var s = new Settings { City = "Lviv" };
+        var s = new Settings { Font = "Lviv" };
         s.Save();
         s.Reminders.Add(new Reminder { Title = "Позвонить", When = new DateTime(2030, 1, 1, 9, 0, 0) });
         using (new FileStream(Settings.FilePath, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.False(s.Save());
@@ -54,19 +54,19 @@ public class SettingsTests : IDisposable
     [Fact]
     public void SaveGoesThroughATempFileAndLeavesNoneBehind()
     {
-        var s = new Settings { City = "Одесса" };
+        var s = new Settings { Font = "Одесса" };
         s.Save();
         Assert.True(File.Exists(Settings.FilePath));
         Assert.False(File.Exists(Settings.FilePath + ".tmp"));
-        Assert.Equal("Одесса", Settings.Load().City);
+        Assert.Equal("Одесса", Settings.Load().Font);
     }
 
     [Fact]
     public void ALeftoverTempFileDoesNotStopTheNextSave()
     {
         File.WriteAllText(Settings.FilePath + ".tmp", "{ half written");
-        new Settings { City = "Kyiv" }.Save();
-        Assert.Equal("Kyiv", Settings.Load().City);
+        new Settings { Font = "Kyiv" }.Save();
+        Assert.Equal("Kyiv", Settings.Load().Font);
         Assert.False(File.Exists(Settings.FilePath + ".tmp"));
     }
 
@@ -95,46 +95,11 @@ public class SettingsTests : IDisposable
         var s = new Settings { Karaoke = true, Roundness = 40 };
         s.EnterSafeMode();
         Assert.False(s.Karaoke);
-        s.City = "Lviv";   // changed during the safe run: kept
+        s.Font = "Lviv";   // changed during the safe run: kept
         s.Save();
         var back = Settings.Load();
         Assert.True(back.Karaoke);
         Assert.Equal(40, back.Roundness);
-        Assert.Equal("Lviv", back.City);
-    }
-
-    [Fact]
-    public void APlainGeminiKeyIsEncryptedOnLoad()
-    {
-        const string key = "AIzaPlainTextKey1234567890";
-        File.WriteAllText(Settings.FilePath, $$"""{ "City": "Rivne", "GeminiVoiceApiKey": "{{key}}" }""");
-        var s = Settings.Load();
-        Assert.Equal(key, s.GeminiVoiceApiKey);
-        var file = File.ReadAllText(Settings.FilePath);
-        Assert.DoesNotContain(key, file);
-        Assert.DoesNotContain("\"GeminiVoiceApiKey\"", file);
-        Assert.Contains("GeminiVoiceApiKeySealed", file);
-        Assert.Equal("Rivne", Settings.Load().City);
-        Assert.Equal(key, Settings.Load().GeminiVoiceApiKey);
-    }
-
-    [Fact]
-    public void TheKeyNeverReachesTheLog()
-    {
-        const string key = "AIzaLogSecret9876543210";
-        var s = new Settings { GeminiVoiceApiKey = key };
-        Assert.NotEqual("", s.GeminiVoiceApiKeySealed);
-        Assert.DoesNotContain(key, s.GeminiVoiceApiKeySealed);
-        Log.Write("test: a message with " + key + " inside");
-        var text = File.ReadAllText(Log.FilePath);
-        Assert.Contains("<key>", text);
-        Assert.DoesNotContain(key, text);
-    }
-
-    [Fact]
-    public void AKeySealedElsewhereIsDroppedNotThrown()
-    {
-        File.WriteAllText(Settings.FilePath, """{ "GeminiVoiceApiKeySealed": "bm90IGEgcmVhbCBzZWFsZWQga2V5" }""");
-        Assert.Equal("", Settings.Load().GeminiVoiceApiKey);
+        Assert.Equal("Lviv", back.Font);
     }
 }

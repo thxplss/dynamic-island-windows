@@ -112,7 +112,7 @@ public partial class MainWindow
     }
 
     /// <summary>The right side of the folded pill: weather or battery, the music's bars, the mic/camera dots.</summary>
-    private FrameworkElement RightSlot => (FrameworkElement)((FrameworkElement)CompactWeather.Parent).Parent;
+    private FrameworkElement RightSlot => (FrameworkElement)CompactRight.Parent;
 
     private FrameworkElement? AtelierBox(string part) => part switch
     {
@@ -543,7 +543,7 @@ public partial class MainWindow
             case "clock": Drop("clock."); break;
             case "cover": Drop("cover."); break;
             case "character": Drop("character."); break;
-            case "right": _settings.PillRight = "weather"; break;
+            case "right": _settings.PillRight = "status"; break;
             case "tabs": Drop("tab."); _settings.TabIcons = "hover"; break;
             case "tiles": Drop("tiles."); break;
         }
@@ -714,7 +714,7 @@ public partial class MainWindow
 
     private UIElement RightBody()
     {
-        var options = new List<(string, string)> { ("weather", L.T("Погода")) };
+        var options = new List<(string, string)> { ("status", L.T("Статус")) };
         if (BatteryPercent() >= 0) options.Add(("battery", L.T("Батарея")));
         options.Add(("none", L.T("Ничего")));
         return AtelierStack(

@@ -74,10 +74,6 @@ public partial class MainWindow
         });
         await Task.Delay(4000);
         await Bench("rest after", 15000);
-        // the season's decorations move by design (the garland's lights, snow on the island): the island without them
-        _settings.NewYearMode = "off"; ApplyNewYear();
-        await Task.Delay(3000);
-        await Bench("rest, New Year off", 15000);
         Application.Current.Shutdown();
     }
 }

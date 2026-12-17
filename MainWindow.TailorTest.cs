@@ -48,7 +48,6 @@ public partial class MainWindow
             if (_demoMedia != null) Check($"line: the load, as on the System tab ({Line("{cpu} · {gpu} · {ram}")})", Line("{cpu} · {gpu} · {ram}") == "23% · 41% · 54%");
             if (_demoMedia != null) Check($"line: the temperatures ({Line("{cputemp}/{gputemp}")})", Line("{cputemp}/{gputemp}") == "48°/41°");
             Check($"line: a slash is a slash in any language ({Line("dd/MM")}, {Line("'a/b' HH")})", Line("dd/MM") == "07/12" && Line("'a/b' HH") == "a/b 16");
-            Check($"line: the weather ({Line("{weather}")}, known {_lastWeather != null})", _lastWeather == null ? Line("{weather}") == "(none)" : Line("{weather}").EndsWith('°'));
             if (_lastMedia is { IsPlaying: true } song) Check($"line: the song ({Line("{song}")})", Line("{song}") == Shorten(song.Title, 24));
             SetLook("clock.format", "HH:mm · {cpu}");
             Check("line: the load is read while the line shows it", PillWants("cpu") && !PillWants("net"));

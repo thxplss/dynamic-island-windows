@@ -432,10 +432,6 @@ public partial class MainWindow
         IslandShape.Data = body;
         IslandShine.Data = body;
         ShapeChanged(body, w);
-        // the snow lies on the outline as drawn in this frame (its corners at the radius spring's pace, bent towards
-        // the cursor, rippling): put on it fifteen times a second, it shook against the island moving sixty
-        if (SnowLayer.IsVisible)
-            SnowLayer.Bend(g, flow || rippling ? _outline : null, _edge == Edge.Left ? 0 : r, _edge == Edge.Right ? 0 : r, w, h);
     }
 
     /// <summary>The bent or rippling outline as the points it was drawn through (the island's coordinates).</summary>

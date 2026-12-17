@@ -166,8 +166,8 @@ public partial class MainWindow
         DarkSwitch.IsChecked = _settings.DarkTheme;
         LiquidSwitch.IsChecked = _settings.LiquidWaves;
         // the scrubbers say what they set and show the value inside
-        ScaleSlider.Label = L.T("Размер острова"); LiquidSlider.Label = L.T("Сила волн"); VoiceVolumeSlider.Label = L.T("Громкость ИИ-ассистента");
-        ScaleSlider.Format = LiquidSlider.Format = VoiceVolumeSlider.Format = v => $"{v:0}%";
+        ScaleSlider.Label = L.T("Размер острова"); LiquidSlider.Label = L.T("Сила волн");
+        ScaleSlider.Format = LiquidSlider.Format = v => $"{v:0}%";
         LiquidSlider.Value = Math.Clamp(_settings.LiquidStrength, 10, 100);
         LiquidSlider.Visibility = _settings.LiquidWaves ? Visibility.Visible : Visibility.Collapsed;
         RefreshLookControls();
@@ -177,9 +177,6 @@ public partial class MainWindow
         ClaudeGlowSwitch.IsChecked = _settings.ClaudeGlow;
         CleanDesktopSwitch.IsChecked = _settings.CleanDesktop;
         HandDrawnSwitch.IsChecked = _settings.HandDrawn;
-        GameStatsSwitch.IsChecked = _settings.GameStats;
-        GameOnlyListedSwitch.IsChecked = _settings.GameStatsOnlyListed;
-        RefreshGameAppsBlock();
         LockSwitch.IsChecked = _settings.LockPosition;
         SmartSwitch.IsChecked = _settings.SmartIsland;
         FillHideAppPicker();
@@ -188,14 +185,12 @@ public partial class MainWindow
         LevelsSwitch.IsChecked = _settings.ShowLevels;
         ProgressSwitch.IsChecked = _settings.ShowProgress;
         MonitorSwitch.IsChecked = _settings.FollowMonitor;
+        DualSwitch.IsChecked = _settings.DualMonitor;
         BuildThemeEditor();
         if (CheckHost.IsVisible) _ = RunSelfCheckAsync();
         DiscordSideSwitch.IsChecked = _settings.DiscordSidePill;
+        ClaudeSideSwitch.IsChecked = _settings.ClaudeSidePill;
         DiscordShowSwitch.IsChecked = _settings.ShowDiscordCall;
-        // only when it differs: setting it again on every refresh used to wipe a key that was being typed in
-        if (GeminiVoiceApiKeyBox.Password != _settings.GeminiVoiceApiKey && !GeminiVoiceApiKeyBox.IsKeyboardFocusWithin)
-            GeminiVoiceApiKeyBox.Password = _settings.GeminiVoiceApiKey;
-        VoiceVolumeSlider.Value = Math.Clamp(_settings.GeminiVoiceVolume, 0, 100);
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;
         CaptureSwitch.IsChecked = HideFromCapture;
         ShotModeBox.SelectedIndex = _settings.ScreenshotQuick ? 1 : 0;
@@ -217,7 +212,6 @@ public partial class MainWindow
         CommandHotkeyBox.SelectedIndex = Array.FindIndex(CommandHotkeys, h => h.Name == _settings.CommandHotkey) is int ci && ci >= 0 ? ci : CommandHotkeys.Length;
         CommandHotkeyStatus.Text = CommandHotkeyHint();
         DonateButton.Visibility = DonateUrl.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RefreshFpsAccess();
         KaraokeSwitch.IsChecked = _settings.Karaoke;
         PlayerVolumeSwitch.IsChecked = _settings.PlayerVolumeLink;
         RefreshPlayerLinkStatus();
@@ -227,12 +221,20 @@ public partial class MainWindow
         ColorBox.Text = _settings.IslandColor;
         HomeActionsChip.IsChecked = _settings.HomeActions;
         HomeMusicChip.IsChecked = _settings.HomeMusic;
-        HomeWeatherChip.IsChecked = _settings.HomeWeather;
+        HomeNetChip.IsChecked = _settings.HomeNet;
+        HomeClaudeChip.IsChecked = _settings.HomeClaude;
+        HomeGitChip.IsChecked = _settings.HomeGit;
+        GitReposBox.Text = string.Join(Environment.NewLine, _settings.GitRepos);
+        NetHostsBox.Text = string.Join(Environment.NewLine, _settings.NetHosts);
+        NetAlertsSwitch.IsChecked = _settings.NetAlerts;
+        UsbAlertsSwitch.IsChecked = _settings.UsbAlerts;
+        ClipProtectSwitch.IsChecked = _settings.ClipProtect;
+        RefreshSyncUi();
         HomeAppsChip.IsChecked = _settings.HomeApps;
         HoverSwitch.IsChecked = _settings.ExpandOnHover;
         WhileAwaySwitch.IsChecked = _settings.WhileAwaySummary;
         YieldSwitch.IsChecked = _settings.YieldToCursor;
-        PlacePerAppSwitch.IsChecked = _settings.PlacePerApp;
+        PlacePerAppSwitch.IsChecked = _place.PlacePerApp;
         FullscreenSwitch.IsChecked = _settings.HideInFullscreen;
         AutostartSwitch.IsChecked = Autostart.IsEnabled;
         if (AppPackage.IsPackaged) UninstallButton.Visibility = Visibility.Collapsed;   // Store apps are removed in Windows Settings
@@ -304,30 +306,29 @@ public partial class MainWindow
     {
         _settings.HomeActions = HomeActionsChip.IsChecked == true;
         _settings.HomeMusic = HomeMusicChip.IsChecked == true;
-        _settings.HomeWeather = HomeWeatherChip.IsChecked == true;
         _settings.HomeApps = HomeAppsChip.IsChecked == true;
+        _settings.HomeNet = HomeNetChip.IsChecked == true;
+        _settings.HomeClaude = HomeClaudeChip.IsChecked == true;
+        _settings.HomeGit = HomeGitChip.IsChecked == true;
         _settings.Save();
         BuildHome();
+        ApplyNetSetting();
+        RenderSessions();
+        ApplyGitSetting();
     }
 
     private void Behavior_Click(object sender, RoutedEventArgs e)
     {
-        // "hide in fullscreen" and "FPS in games" exclude each other: turning one on turns the other off
-        if (sender == FullscreenSwitch && FullscreenSwitch.IsChecked == true) GameStatsSwitch.IsChecked = false;
-        if (sender == GameStatsSwitch && GameStatsSwitch.IsChecked == true) FullscreenSwitch.IsChecked = false;
         _settings.ExpandOnHover = HoverSwitch.IsChecked == true;
         _settings.WhileAwaySummary = WhileAwaySwitch.IsChecked == true;
         _settings.PlayerVolumeLink = PlayerVolumeSwitch.IsChecked == true;
         _settings.YieldToCursor = YieldSwitch.IsChecked == true;
-        if (_settings.PlacePerApp != (PlacePerAppSwitch.IsChecked == true))
+        if (_place.PlacePerApp != (PlacePerAppSwitch.IsChecked == true))
         {
-            _settings.PlacePerApp = PlacePerAppSwitch.IsChecked == true;
-            if (!_settings.PlacePerApp && _placeOwner != null) { _placeOwner = null; FloatToPlace(); }   // off: back to the usual place
+            _place.PlacePerApp = PlacePerAppSwitch.IsChecked == true;
+            if (!_place.PlacePerApp && _placeOwner != null) { _placeOwner = null; FloatToPlace(); }   // off: back to the usual place
         }
         _settings.HideInFullscreen = FullscreenSwitch.IsChecked == true;
-        _settings.GameStats = GameStatsSwitch.IsChecked == true;
-        _settings.GameStatsOnlyListed = GameOnlyListedSwitch.IsChecked == true;
-        RefreshGameAppsBlock();
         Remeasure();
         _settings.LockPosition = LockSwitch.IsChecked == true;
         _settings.SmartIsland = SmartSwitch.IsChecked == true;
@@ -336,7 +337,9 @@ public partial class MainWindow
         _settings.ShowLevels = LevelsSwitch.IsChecked == true;
         _settings.ShowProgress = ProgressSwitch.IsChecked == true;
         _settings.FollowMonitor = MonitorSwitch.IsChecked == true;
+        _settings.DualMonitor = DualSwitch.IsChecked == true;
         _settings.DiscordSidePill = DiscordSideSwitch.IsChecked == true;
+        _settings.ClaudeSidePill = ClaudeSideSwitch.IsChecked == true;
         _settings.ShowDiscordCall = DiscordShowSwitch.IsChecked == true;
         DiscordSideSwitch.IsEnabled = _settings.ShowDiscordCall;
         if (HideFromCapture != (CaptureSwitch.IsChecked == true))
@@ -352,12 +355,6 @@ public partial class MainWindow
         RefreshNotifyHint();
         _settings.MirrorAllApps = NotifyAllSwitch.IsChecked == true;
         _settings.Save();
-    }
-
-    private void RefreshGameAppsBlock()
-    {
-        GameAppsBlock.Visibility = _settings.GameStats ? Visibility.Visible : Visibility.Collapsed;
-        GameAppsList.Visibility = _settings.GameStatsOnlyListed ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Why messages may not show up: the notification center is off, or no access.</summary>
@@ -491,16 +488,6 @@ public partial class MainWindow
     {
         _settings.RecordSystemAudio = RecSysSwitch.IsChecked == true;
         _settings.RecordMicrophone = RecMicSwitch.IsChecked == true;
-        _settings.Save();
-    }
-
-    /// <summary>The key is kept the moment it is pasted (spaces and quotes around it are dropped).</summary>
-    private void GeminiVoiceApiKeyBox_Changed(object sender, RoutedEventArgs e)
-    {
-        if (_settingsLoading) return;
-        var key = GeminiVoiceApiKeyBox.Password.Trim().Trim('"', '\'').Trim();
-        if (key == _settings.GeminiVoiceApiKey) return;
-        _settings.GeminiVoiceApiKey = key;
         _settings.Save();
     }
 }

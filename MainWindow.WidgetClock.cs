@@ -409,14 +409,15 @@ public partial class MainWindow
     /// <summary>Once a second (the island's slow tick): an alarm that is due rings.</summary>
     private void CheckAlarms()
     {
-        if (Settings.ReadOnly || _settings.Alarms.Count == 0) return;
+        if (IsSecond || Settings.ReadOnly || _settings.Alarms.Count == 0) return;   // an alarm rings once, on the first island
         var now = DateTime.Now;
         foreach (var a in _settings.Alarms)
         {
             if (!AlarmService.IsDue(a, now)) continue;
             AlarmService.Rang(a, now);
             _settings.Save();
-            RingAlarm(a);
+            foreach (var w in Application.Current.Windows.OfType<MainWindow>())   // every island shows it; the sound is this one's alone
+                w.RingAlarm(a, sound: w == this);
             Log.Write($"alarm rang: {a.Time:hh\\:mm}");
         }
     }
@@ -426,7 +427,7 @@ public partial class MainWindow
     /// and a card of its own with "Snooze" and "Stop" below the island, or at the top of the screen while the island
     /// is hidden (a notice in the island would wait unseen then).
     /// </summary>
-    private void RingAlarm(Alarm a)
+    private void RingAlarm(Alarm a, bool sound = true)
     {
         var orange = new SolidColorBrush(ClockOrange);
         var title = L.T("Будильник") + " · " + a.Time.ToString(@"hh\:mm");
@@ -436,7 +437,7 @@ public partial class MainWindow
         if (_alarmKept != null) HomeMissed.Forget(_alarmKept);
         _alarmKept = new("\ue823", orange, title, label, DateTime.Now, null);
         HomeMissed.Add(_alarmKept);   // still there if nobody was at the PC
-        StartAlarmSound();
+        if (sound) StartAlarmSound();
 
         if (_alarmCard == null)
         {
@@ -446,7 +447,9 @@ public partial class MainWindow
         }
         var ringing = _ringing.ToList();
         void Seen() { if (_alarmKept != null) HomeMissed.Forget(_alarmKept); _alarmKept = null; }
-        _alarmCard.Show(AlarmCardPlace(), "\ue823", orange, title, label ?? L.T("Нажмите, чтобы выключить"), Seen, 60000,
+        // a click or a button on either island ends it on both (and the sound with it)
+        void Done() { Seen(); foreach (var w in Application.Current.Windows.OfType<MainWindow>()) w.DismissAlarmCard(); }
+        _alarmCard.Show(AlarmCardPlace(), "\ue823", orange, title, label ?? L.T("Нажмите, чтобы выключить"), Done, 60000,
             [(L.T("Отложить"), () =>
             {
                 Seen();
@@ -456,6 +459,14 @@ public partial class MainWindow
             }), (L.T("Выключить"), Seen)],
             under: true, sticky: true);
         Character.Cheer();
+    }
+
+    /// <summary>The alarm was answered on an island: its card and its note here go.</summary>
+    private void DismissAlarmCard()
+    {
+        if (_alarmKept != null) HomeMissed.Forget(_alarmKept);
+        _alarmKept = null;
+        _alarmCard?.Hide(true);
     }
 
     /// <summary>Where the alarm's card goes: below the island, or at the top of its screen while the island is hidden.</summary>

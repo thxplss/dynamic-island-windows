@@ -48,7 +48,7 @@ public partial class MainWindow
         bool inside = island.Contains(p);
         bool top = inside && p.Y <= System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(cursor.X, cursor.Y)).Bounds.Top + 1;
         bool under = inside && (_testWindowUnder ?? WindowUnder(island));
-        int change = _yield.Step(_yieldClock.ElapsedMilliseconds, p, inside, top, under, _gameMode || _fullscreenFront);
+        int change = _yield.Step(_yieldClock.ElapsedMilliseconds, p, inside, top, under, _fullscreenFront);
         if (change > 0) StartYield();
         else if (change < 0) StopYield(reopen: inside);
     }
@@ -113,8 +113,8 @@ public partial class MainWindow
     {
         if (app == _frontApp) return;
         _frontApp = app;
-        if (!_settings.PlacePerApp || _settings.Attach != "" || _dragging || _hidden || _editMode) return;
-        string? slot = app != null && _settings.AppPlaces.ContainsKey(app) ? app : null;
+        if (!_place.PlacePerApp || _place.Attach != "" || _dragging || _hidden || _editMode) return;
+        string? slot = app != null && _place.AppPlaces.ContainsKey(app) ? app : null;
         if (slot == _placeOwner) return;
         _placeOwner = slot;
         FloatToPlace();
@@ -123,14 +123,13 @@ public partial class MainWindow
     /// <summary>A drag begins: the place it ends at belongs to the program in front (or is the usual one).</summary>
     private void OnDragStarted()
     {
-        _placeOwner = _settings.PlacePerApp && _settings.Attach == "" ? _frontApp : null;
-        SnowLayer.Shake();   // shaken: the snow on it slides off
+        _placeOwner = _place.PlacePerApp && _place.Attach == "" ? _frontApp : null;
     }
 
     private (double Cx, double Top) PlaceOf(string? slot) =>
-        slot != null && _settings.AppPlaces.TryGetValue(slot, out var at) && at.Length == 2
+        slot != null && _place.AppPlaces.TryGetValue(slot, out var at) && at.Length == 2
             ? (at[0], at[1])
-            : (_settings.CenterX ?? SystemParameters.PrimaryScreenWidth / 2, _settings.Top ?? 0);
+            : (_place.CenterX ?? DefaultPlace().Cx, _place.Top ?? DefaultPlace().Top);
 
     private void FloatToPlace()
     {
@@ -142,7 +141,7 @@ public partial class MainWindow
     private bool ForgetAppPlace()
     {
         if (_placeOwner == null) return false;
-        _settings.AppPlaces.Remove(_placeOwner);
+        _place.AppPlaces.Remove(_placeOwner);
         _placeOwner = null;
         _settings.Save();
         FloatToPlace();

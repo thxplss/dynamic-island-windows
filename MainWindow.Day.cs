@@ -26,8 +26,7 @@ public partial class MainWindow
         _activeAt = now;
         if (_hidden || _fullscreenHidden || _fullscreenFront) return;
 
-        if (_backAt is { } back && _settings.MorningCard && now.Hour is >= 5 and < 12 && _settings.MorningShownOn.Date != now.Date
-            && (_lastWeather != null || now - back > TimeSpan.FromSeconds(90)))   // a moment for the weather after a cold start
+        if (_backAt is { } back && _settings.MorningCard && now.Hour is >= 5 and < 12 && _settings.MorningShownOn.Date != now.Date)
         {
             _backAt = null;
             _settings.MorningShownOn = now;
@@ -52,13 +51,13 @@ public partial class MainWindow
     private void ShowMorningCard(DateTime now)
     {
         var culture = L.Culture;
-        var (title, text, first) = DayPlan.Morning(now, _lastWeather, _calendar.Upcoming(1), culture);
+        var (title, text, first) = DayPlan.Morning(now, _calendar.Upcoming(1), culture);
         var buttons = first == null ? null : new List<(string, Action)>
         {
             (first.Start.ToString(_settings.Clock12 ? "h:mm" : "HH:mm", culture) + " " + Shorten(first.Title, 16), () => OpenTab(TabCalendar)),
         };
-        string glyph = _lastWeather is { } w ? WeatherService.Glyph(w.Code, w.IsDay) : "";
-        ShowDayCard(glyph, Color.FromRgb(0xFF, 0x9F, 0x0A), title, text, () => OpenTab(_lastWeather != null ? TabWeather : TabCalendar), 15000, buttons);
+        string glyph = "";
+        ShowDayCard(glyph, Color.FromRgb(0xFF, 0x9F, 0x0A), title, text, () => OpenTab(TabCalendar), 15000, buttons);
         Log.Write("day: morning card");
     }
 
@@ -88,7 +87,7 @@ public partial class MainWindow
     // ================================================================ Settings → Notifications
 
     private Border DayTile() => SettingsTile(L.T("УТРО И ВЕЧЕР"),
-        SettingsSwitch(L.T("Утренняя карточка: погода, что взять с собой и первая встреча"), () => _settings.MorningCard, v => _settings.MorningCard = v),
+        SettingsSwitch(L.T("Утренняя карточка: дата и первая встреча"), () => _settings.MorningCard, v => _settings.MorningCard = v),
         SettingsSwitch(L.T("Вечером предлагать будильник перед ранней встречей"), () => _settings.EveningAlarm, v => _settings.EveningAlarm = v),
         SettingsHint(L.T("Карточка появляется под островом раз в день: утром — когда вы впервые садитесь за компьютер, вечером — если завтра встреча до 10:00, а будильника перед ней нет.")));
 }

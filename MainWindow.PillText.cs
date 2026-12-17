@@ -22,7 +22,7 @@ public partial class MainWindow
     /// <summary>The values the line can show: the key in braces, and the name on the chip that puts it in.</summary>
     private static (string Key, string Name)[] PillTokens() =>
     [
-        ("time", L.T("Время")), ("date", L.T("Дата")), ("weather", L.T("Погода")), ("battery", L.T("Батарея")),
+        ("time", L.T("Время")), ("date", L.T("Дата")), ("battery", L.T("Батарея")),
         ("cpu", L.T("Процессор")), ("gpu", L.T("Видеокарта")), ("ram", L.T("Память")), ("cputemp", L.T("Темп. процессора")),
         ("gputemp", L.T("Темп. видеокарты")), ("meeting", L.T("Встреча")), ("net", L.T("Сеть")), ("song", L.T("Песня")),
         ("unread", L.T("Непрочитанные")),
@@ -70,7 +70,6 @@ public partial class MainWindow
     {
         "time" => time,
         "date" => now.ToString("d MMM", culture),
-        "weather" => _lastWeather is { } w ? Deg(w.Temp) : "",
         "battery" => BatteryPercent() is var b and >= 0 ? b + "%" : "",
         "cpu" => PillStats() is { } c ? $"{c.Cpu:0}%" : "",
         "gpu" => PillStats() is { } g ? $"{g.Gpu:0}%" : "",

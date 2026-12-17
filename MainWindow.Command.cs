@@ -18,7 +18,7 @@ public partial class MainWindow
 {
     private sealed record CommandItem(string Title, string Subtitle, string Glyph, Action Run, string? IconPath = null);
 
-    private readonly AppIndex _apps = new();
+    private AppIndex _apps = new();   // one index for both islands (the second takes the first one's)
     private List<CommandItem> _cmdItems = [];
     private int _cmdIndex;
 
@@ -164,7 +164,6 @@ public partial class MainWindow
         (["виджеты", "widgets"], L.T("Виджеты на рабочем столе"), "\uE8A9", () => EditWidgets(true, gallery: true)),
         (["спрятать", "скрыть", "hide"], L.T("Спрятать остров"), "", () => HideIsland(animate: true)),
         (["настройки", "settings"], L.T("Настройки"), "", () => OpenTab(TabSettings)),
-        (["погода", "weather"], L.T("Погода"), "", () => OpenTab(TabWeather)),
         (["музыка", "music", "плеер"], L.T("Музыка"), "", () => OpenTab(TabMusic)),
         (["чат", "chat", "claude", "gemini", "deepseek", "ии", "ai"], L.T("Чат с ИИ"), "", () => OpenTab(TabChat)),
         (["буфер", "clipboard", "полка", "история"], L.T("Буфер обмена"), "", () => OpenTab(TabClip)),

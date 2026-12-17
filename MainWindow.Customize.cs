@@ -190,9 +190,9 @@ public partial class MainWindow
     // ================================================================ tabs: order and which ones are shown
 
     private static readonly string[] DefaultTabOrder =
-        ["TabHome", "TabMusic", "TabWeather", "TabChat", "TabTimer", "TabClip", "TabNotes", "TabCalendar", "TabSystem", "TabWidgets"];
+        ["TabHome", "TabMusic", "TabChat", "TabTimer", "TabClip", "TabNotes", "TabCalendar", "TabSystem", "TabWidgets"];
 
-    private RadioButton[] AllPageTabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabSystem, TabWidgets];
+    private RadioButton[] AllPageTabs => [TabHome, TabMusic, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabSystem, TabWidgets];
 
     private RadioButton[]? _pageTabs;
 
@@ -385,9 +385,6 @@ public partial class MainWindow
             SettingsSwitch(L.T("Кнопка меню ☰ в заголовке острова"), () => _settings.MenuButton, v => _settings.MenuButton = v),
             SettingsChoice(L.T("Шрифт"), "IslandFont", fonts, () => _settings.Font, v => { _settings.Font = v; ApplyLook(); }),
             AtelierButton()));
-        BuildNewYearTile();
-        // made again each time the page is opened: the frost's line follows the weather, the switches what was set elsewhere
-        NewYearHost.IsVisibleChanged += (_, _) => { if (NewYearHost.IsVisible) BuildNewYearTile(); };
 
         // Island: the pill and its clock
         var size = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Изменить размер прямо на острове"), Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(0, 0, 8, 0) };
@@ -396,7 +393,7 @@ public partial class MainWindow
         reset.Click += (_, _) => ResetPillSize();
         var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         buttons.Children.Add(size); buttons.Children.Add(reset);
-        var right = new List<(string, string)> { ("weather", L.T("Погода")) };
+        var right = new List<(string, string)> { ("status", L.T("Статус")) };
         if (BatteryPercent() >= 0) right.Add(("battery", L.T("Батарея")));
         right.Add(("none", L.T("Ничего")));
         IslandTopHost.Children.Add(SettingsTile(L.T("ПИЛЮЛЯ"),
@@ -432,7 +429,7 @@ public partial class MainWindow
         var widgets = new Button { Style = (Style)FindResource("AccentPill"), Content = L.T("Изменить виджеты"), Padding = new Thickness(14, 7, 14, 7), HorizontalAlignment = HorizontalAlignment.Left };
         widgets.Click += (_, _) => EditWidgets(true);
         IslandHost.Children.Add(SettingsTile(L.T("ВИДЖЕТЫ НА РАБОЧЕМ СТОЛЕ"),
-            SettingsHint(L.T("Стеклянные карточки на рабочем столе: музыка, погода, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.")),
+            SettingsHint(L.T("Стеклянные карточки на рабочем столе: музыка, часы, календарь, таймер, заметки, загрузка процессора, видеокарты, памяти, диска и сети. Добавляйте их и двигайте в режиме изменения.")),
             widgets));
 
         // Behaviour: how soon it opens under the cursor
@@ -473,7 +470,6 @@ public partial class MainWindow
     {
         IslandShadowPath.Visibility = _settings.ShowShadow ? Visibility.Visible : Visibility.Hidden;
         MenuButton.Visibility = _settings.MenuButton ? Visibility.Visible : Visibility.Collapsed;
-        ApplyNewYear();
         _expandDelay.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverDelay, 0, 800) + 1);
         var font = new FontFamily((_settings.Font.Length > 0 ? _settings.Font + ", " : "") + "Segoe UI Variable Text, Segoe UI");
         if (!Equals(FontFamily.Source, font.Source))
@@ -537,18 +533,61 @@ public partial class MainWindow
         catch { return -1; }
     }
 
-    /// <summary>The right side of the idle pill: weather, battery or nothing (music's bars take the place while it plays).</summary>
+    /// <summary>The right side of the idle pill: the status, the battery or nothing (music's bars take the place while it plays).</summary>
+    private StackPanel? _pillStatus;
+    private System.Windows.Shapes.Ellipse? _pillNetDot;
+    private TextBlock? _pillClaude;
+    private string _pillStatusKey = "";
+
+    /// <summary>
+    /// "Status": a dot for Tailscale (green up, red down) and, while a Claude Code or Codex session works or waits for you,
+    /// a mark with how many (orange working, yellow waiting). Nothing shows where there is nothing to say.
+    /// </summary>
+    private void UpdatePillStatus(bool playing)
+    {
+        if (_pillStatus == null)
+        {
+            _pillNetDot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Visibility = Visibility.Collapsed };
+            _pillClaude = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _pillStatus = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+            _pillStatus.Children.Add(_pillNetDot);
+            _pillStatus.Children.Add(_pillClaude);
+            CompactRight.Children.Add(_pillStatus);
+        }
+        var ts = NetStatus.Latest?.Tailscale;
+        int working = 0, waiting = 0;
+        foreach (var s in ClaudeSessions.Snapshot())
+        {
+            if (s.State == SessionState.Working) working++;
+            else if (s.State == SessionState.Waiting) waiting++;
+        }
+        // only when something changed: this runs every tick
+        var key = $"{ts?.Up}|{working}|{waiting}|{_settings.ClaudeSidePill}";
+        if (key == _pillStatusKey) return;
+        _pillStatusKey = key;
+        _pillNetDot!.Visibility = ts == null ? Visibility.Collapsed : Visibility.Visible;
+        if (ts != null) _pillNetDot.Fill = ts.Up == true ? NetGreen : NetRed;
+        int n = _settings.ClaudeSidePill ? 0 : working + waiting;   // beside the island already when the side island is on
+        _pillClaude!.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _pillClaude.Text = "✳" + (n > 1 ? " " + n : "");
+        _pillClaude.Foreground = waiting > 0 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xD6, 0x0A)) : (Brush)FindResource("ClaudeOrange");
+        _pillStatus.Margin = new Thickness(0, 0, 8, 0);
+        _pillStatus.Visibility = ts != null || n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RefitIsland();
+    }
+
     private void UpdatePillRight()
     {
         bool playing = MusicOn;
+        if (_settings.PillRight == "status") UpdatePillStatus(playing);
+        else if (_pillStatus != null) { _pillStatus.Visibility = Visibility.Collapsed; _pillStatusKey = ""; }
         int battery = _settings.PillRight == "battery" ? (_demoMedia != null ? 87 : BatteryPercent()) : -1;
-        CompactWeather.Visibility = !playing && _settings.PillRight == "weather" ? Visibility.Visible : Visibility.Collapsed;
         if (battery < 0) { if (_pillBattery != null) _pillBattery.Visibility = Visibility.Collapsed; return; }
         if (_pillBattery == null)
         {
             _pillBattery = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             _pillBattery.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
-            ((Panel)CompactWeather.Parent).Children.Add(_pillBattery);
+            CompactRight.Children.Add(_pillBattery);
         }
         _pillBattery.Text = battery + "%";
         _pillBattery.Visibility = playing ? Visibility.Collapsed : Visibility.Visible;

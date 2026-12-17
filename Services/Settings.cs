@@ -24,7 +24,7 @@ public sealed class IslandOutfit
     public string PillClock { get; set; } = "time";
     public bool Clock12 { get; set; }
     public bool Seconds { get; set; }
-    public string PillRight { get; set; } = "weather";
+    public string PillRight { get; set; } = "status";
     public string TabIcons { get; set; } = "hover";
     public string Character { get; set; } = "eyes";
     public string Font { get; set; } = "";
@@ -79,13 +79,34 @@ public sealed class Settings
     /// <summary>The settings of this run, read on first use (tests never read the user's file).</summary>
     public static Settings Current => _current.Value;
 
-    // weather
-    public string City { get; set; } = "";
-
     // position: island centre X and window top, in DIPs (null = top centre of primary screen)
     public double? CenterX { get; set; }
     public double? Top { get; set; }
     public bool Hidden { get; set; }
+
+    /// <summary>The network tile on Home: Tailscale, ZeroTier and the hosts below; the island says when one is lost or back.</summary>
+    public bool HomeNet { get; set; } = true;
+    /// <summary>Hosts to watch, one per line: "name=host" or "host" (a Tailscale peer by name or address, or anything to ping).</summary>
+    public List<string> NetHosts { get; set; } = [];
+    public bool NetAlerts { get; set; } = true;
+    /// <summary>The list of Claude Code / Codex sessions on Home (working, waiting for you, done).</summary>
+    public bool HomeClaude { get; set; } = true;
+    /// <summary>Claude Code's work as its own little island beside the main one (like a Discord call).</summary>
+    public bool ClaudeSidePill { get; set; } = true;
+    /// <summary>The Client ID of the user's own Spotify app (not a secret): Spotify's own volume slider works through it.</summary>
+    public string SpotifyClientId { get; set; } = "";
+    /// <summary>The git repositories on Home: one folder per line.</summary>
+    public bool HomeGit { get; set; } = true;
+    public List<string> GitRepos { get; set; } = [];
+    /// <summary>A notice when a USB device is plugged in or taken out, with the program that goes with it.</summary>
+    public bool UsbAlerts { get; set; } = true;
+    /// <summary>Copied keys, tokens and passwords are hidden in the clipboard history, forgotten after a few minutes, and do not open the island on the clipboard.</summary>
+    public bool ClipProtect { get; set; } = true;
+
+    /// <summary>One island on each monitor (the second one is a real window of its own, see <see cref="WindowPlace"/>).</summary>
+    public bool DualMonitor { get; set; }
+    /// <summary>Where the second island is, whether it is swiped away, what it is attached to.</summary>
+    public SecondPlaceData Second { get; set; } = new();
 
     // look
     public bool DarkTheme { get; set; } = true;
@@ -117,10 +138,6 @@ public sealed class Settings
     /// <summary>Frosted glass: the desktop behind the island, blurred, under a tint.</summary>
     public bool Glass { get; set; } = true;
     public bool ShowCapsLock { get; set; } = true;
-    /// <summary>Phones and tablets send their battery over the home Wi-Fi (see PhoneBattery).</summary>
-    public bool PhoneBattery { get; set; } = true;
-    /// <summary>The secret a phone puts into its request ("" = make one on the next start).</summary>
-    public string PhoneBatteryToken { get; set; } = "";
     /// <summary>Volume and screen brightness: a level beside the island while they change.</summary>
     public bool ShowLevels { get; set; } = true;
     /// <summary>Copying, unpacking, rendering… (programs that show a percentage in their window title) as a live activity.</summary>
@@ -131,8 +148,8 @@ public sealed class Settings
     public int PillExtra { get; set; }
     /// <summary>The middle of the idle pill: "time", "timedate" or "date".</summary>
     public string PillClock { get; set; } = "time";
-    /// <summary>The right side of the idle pill: "weather", "battery" or "none".</summary>
-    public string PillRight { get; set; } = "weather";
+    /// <summary>The right side of the idle pill: "status" (Tailscale and Claude sessions), "battery" or "none".</summary>
+    public string PillRight { get; set; } = "status";
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
     public List<string> HiddenTabs { get; set; } = [];
@@ -148,29 +165,6 @@ public sealed class Settings
     public bool ShowShadow { get; set; } = true;
     /// <summary>A ☰ button in the open island's header for the island's menu (besides the right click).</summary>
     public bool MenuButton { get; set; }
-    /// <summary>The New Year garland round the folded pill: "", "lights", "tinsel", "bulbs" or "stars".</summary>
-    public string? Garland { get; set; }
-    /// <summary>The New Year mood: "auto" (1 December to 14 January), "on" or "off".</summary>
-    public string? NewYearMode { get; set; }
-    public bool NewYearSnow { get; set; } = true;
-    /// <summary>Snow falls over the whole screen (and lands on the island), not just a few flakes round it.</summary>
-    public bool NewYearSnowfall { get; set; } = true;
-    public bool NewYearFrost { get; set; } = true;
-    /// <summary>Frost whatever the weather (else only while it is freezing outside).</summary>
-    public bool NewYearFrostAlways { get; set; }
-    /// <summary>A lighter snowfall: half the flakes, fewer frames (for a slower PC).</summary>
-    public bool NewYearSnowfallLight { get; set; }
-    public bool NewYearHats { get; set; } = true;
-    public bool NewYearFireworks { get; set; } = true;
-    public bool NewYearBells { get; set; }
-    /// <summary>Switched on before December: the year it was (it then lasts to 14 January), and the year it was offered.</summary>
-    public int NewYearEarlyYear { get; set; }
-    public int NewYearOffered { get; set; }
-    /// <summary>The year whose midnight fireworks have gone off already.</summary>
-    public int FireworksYear { get; set; }
-    /// <summary>The tree widget: the December the gifts belong to, and the days opened.</summary>
-    public int TreeSeason { get; set; }
-    public List<int> TreeOpened { get; set; } = [];
     /// <summary>Font family for the whole island ("" = the system one).</summary>
     public string Font { get; set; } = "";
     /// <summary>The clock: 12-hour, with seconds.</summary>
@@ -262,11 +256,6 @@ public sealed class Settings
     public int Version { get; set; }
 
     // live activities & extras
-    public bool GameStats { get; set; }
-    /// <summary>The FPS pill only for the programs in <see cref="GameStatsApps"/>, not for every full-screen one.</summary>
-    public bool GameStatsOnlyListed { get; set; }
-    /// <summary>Programs (exe names without .exe) that get the FPS pill when <see cref="GameStatsOnlyListed"/> is on.</summary>
-    public List<string> GameStatsApps { get; set; } = [];
     public bool Karaoke { get; set; } = true;
     public bool MirrorNotifications { get; set; } = true;
     public bool MirrorAllApps { get; set; }
@@ -293,8 +282,6 @@ public sealed class Settings
     public bool WidgetsOnTop { get; set; }
     /// <summary>The tray's "pause": widgets stop animating and polling until resumed.</summary>
     public bool WidgetsPaused { get; set; }
-    /// <summary>The weather widget's slow background (mist, drops, snow, a warm glare).</summary>
-    public bool WeatherAtmosphere { get; set; } = true;
     /// <summary>The note on the note widget (by when it was made; null = the newest).</summary>
     public DateTime? StickyNote { get; set; }
     /// <summary>The photo widget: "folder", "single" or "thisday"; its folder ("" = Pictures) or file; slideshow settings.</summary>
@@ -331,7 +318,6 @@ public sealed class Settings
     // Home tab, "build it yourself"
     public bool HomeActions { get; set; } = true;
     public bool HomeMusic { get; set; } = true;
-    public bool HomeWeather { get; set; } = true;
     public List<string> Actions { get; set; } =
         ["region", "full", "ocr", "qr", "picker", "cleantext", "record", "command"];
 
@@ -404,49 +390,6 @@ public sealed class Settings
     public DateTime? ClaudeLastEvent { get; set; }
     public DateTime? CodexLastEvent { get; set; }
     public DateTime? AntigravityLastEvent { get; set; }
-    private string _geminiKey = "", _geminiKeySealed = "";
-
-    /// <summary>The Gemini key itself: kept in memory only, never written as text (see <see cref="GeminiVoiceApiKeySealed"/>).</summary>
-    [JsonIgnore]
-    public string GeminiVoiceApiKey
-    {
-        get => _geminiKey;
-        set
-        {
-            value ??= "";
-            if (value == _geminiKey) return;
-            _geminiKey = value;
-            _geminiKeySealed = Seal(value);
-            Log.Hide(value);
-        }
-    }
-
-    /// <summary>The Gemini key as written to the file: encrypted for this Windows user (DPAPI), base64.</summary>
-    public string GeminiVoiceApiKeySealed
-    {
-        get => _geminiKeySealed;
-        set
-        {
-            _geminiKeySealed = value ?? "";
-            _geminiKey = Unseal(_geminiKeySealed);
-            Log.Hide(_geminiKey);
-        }
-    }
-
-    private static string Seal(string text) => text.Length == 0 ? ""
-        : Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
-
-    private static string Unseal(string sealedText)
-    {
-        if (sealedText.Length == 0) return "";
-        try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(sealedText), null, DataProtectionScope.CurrentUser)); }
-        catch (Exception ex)
-        {
-            // another Windows user's or another PC's file: the key has to be entered again
-            Log.Write("settings: the Gemini key can't be decrypted (" + ex.GetType().Name + ")");
-            return "";
-        }
-    }
     /// <summary>Desktop widgets that are on, and where each one sits (left, top in DIPs).</summary>
     public List<string> DesktopWidgets { get; set; } = [];
     public Dictionary<string, double[]> WidgetPlaces { get; set; } = [];
@@ -496,8 +439,6 @@ public sealed class Settings
     /// <summary>Where the widgets are, per set of monitors (key: positions and resolutions of the monitors).</summary>
     public Dictionary<string, Dictionary<string, double[]>> WidgetLayouts { get; set; } = [];
     public List<string> WorldCities { get; set; } = ["Нью-Йорк", "Лондон", "Токио", "Париж", "Дубай", "Сидней"];
-    public string GeminiVoice { get; set; } = "Kore";
-    public int GeminiVoiceVolume { get; set; } = 100;
 
     /// <summary>The settings file; tests point it elsewhere.</summary>
     internal static string FilePath { get; set; } = Path.Combine(
@@ -519,15 +460,12 @@ public sealed class Settings
         bool existed = File.Exists(FilePath);
         FirstRun = !existed;
         Untouchable = false;
-        string? plainKey = null;
         try
         {
             if (existed)
             {
                 var text = ReadPatiently(FilePath);
                 s = JsonSerializer.Deserialize<Settings>(text) ?? new Settings();
-                // up to 2.0.0 the Gemini key was written as plain text
-                plainKey = (JsonNode.Parse(text) as JsonObject)?["GeminiVoiceApiKey"]?.GetValue<string>();
             }
             else s = new Settings();
         }
@@ -540,12 +478,6 @@ public sealed class Settings
             Log.Write("settings: unreadable, starting fresh (" + ex.GetType().Name + "), the old file: " + kept + (Untouchable ? "; nothing is saved over it this run" : ""));
             s = new Settings();
         }
-        if (!string.IsNullOrEmpty(plainKey))
-        {
-            if (s.GeminiVoiceApiKey.Length == 0) s.GeminiVoiceApiKey = plainKey;
-            s.Save();   // written again without the plain key
-        }
-
         if (existed) s.Onboarded = true;   // people who already use it never get the welcome steps
         if (s.Version < CurrentVersion)
         {
@@ -587,7 +519,6 @@ public sealed class Settings
         Roundness = 100;
         IdleOpacity = 100;
         Font = "";
-        GeminiVoiceApiKey = "";
         Onboarded = true;
         SeenVersion = Updater.Current.ToString(3);
         var safe = JsonSerializer.SerializeToNode(this) as JsonObject;
@@ -611,7 +542,7 @@ public sealed class Settings
         Interlocked.Exchange(ref _saveSoonPending, 0);
         _saveSoon?.Change(Timeout.Infinite, Timeout.Infinite);
         if (ReadOnly) return true;
-        if (Write(Snapshot())) return true;
+        if (Write(Snapshot())) { RaiseSaved(); return true; }
         SaveAgainLater();
         return false;
     }
@@ -622,6 +553,17 @@ public sealed class Settings
         Interlocked.Exchange(ref _saveSoonPending, 1);
         _saveSoon ??= new Timer(_ => SaveSoonNow());
         _saveSoon.Change(3000, Timeout.Infinite);
+    }
+
+    /// <summary>Raised on the UI thread after the settings were written: the second island looks again at what changed.</summary>
+    [JsonIgnore] public Action? Saved;
+
+    private void RaiseSaved()
+    {
+        var h = Saved;
+        if (h == null) return;
+        var d = System.Windows.Application.Current?.Dispatcher;
+        if (d == null || d.CheckAccess()) h(); else d.BeginInvoke(h);
     }
 
     /// <summary>
@@ -650,7 +592,7 @@ public sealed class Settings
         string? json = null;
         try { json = dispatcher == null || dispatcher.CheckAccess() ? Snapshot() : dispatcher.Invoke(Snapshot); }
         catch (Exception ex) { Log.Write("settings: save soon: " + ex.GetType().Name); }
-        if (json != null && !Write(json)) SaveAgainLater();
+        if (json != null) { if (Write(json)) RaiseSaved(); else SaveAgainLater(); }
     }
 
     private string Snapshot()
@@ -684,4 +626,15 @@ public sealed class Settings
             catch (Exception ex) { Log.Write("settings: not saved (" + ex.GetType().Name + ")"); return false; }
         }
     }
+}
+
+/// <summary>What belongs to the second island alone (the rest of the settings is common to both).</summary>
+public sealed class SecondPlaceData
+{
+    public double? CenterX { get; set; }
+    public double? Top { get; set; }
+    public bool Hidden { get; set; }
+    public string Attach { get; set; } = "";
+    public double[]? AttachAt { get; set; }
+    public Dictionary<string, double[]> AppPlaces { get; set; } = [];
 }

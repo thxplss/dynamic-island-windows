@@ -17,7 +17,21 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     /// <summary>The island's glass: on in settings and not turned off for everything in Windows (Transparency effects).</summary>
-    private bool IslandGlass => _settings.Glass && !Services.Motion.NoTransparency;
+    private bool IslandGlass => _settings.Glass && !Services.Motion.NoTransparency && !_chatGlassOff;
+
+    /// <summary>
+    /// On the Chat page the glass is off. The chat is a web view drawn by the browser into the island's window; over the frosted
+    /// picture it stayed blank (a grey empty frame, the page loaded behind it), and with the glass off it draws at once.
+    /// </summary>
+    private bool _chatGlassOff;
+
+    private void SyncChatGlass()
+    {
+        bool chat = _mode != Mode.Compact && TabChat.IsChecked == true;
+        if (chat == _chatGlassOff) return;
+        _chatGlassOff = chat;
+        ApplyGlass();
+    }
 
     private const double FrostMargin = 28;      // a little of the screen around the island, for the blur to pull in
 
@@ -194,7 +208,6 @@ public partial class MainWindow
     {
         bool hide = HideFromCapture;
         if (_sideToast != null) _sideToast.HideFromCapture = hide;
-        if (_snowfall != null) _snowfall.HideFromCapture = hide;   // the notice beside the open island goes along
         if (_atelierPanel != null) _atelierPanel.HideFromCapture = hide;
         if (_hwnd == IntPtr.Zero || _excluded == hide) return;
         _excluded = hide;
@@ -661,7 +674,7 @@ public partial class MainWindow
     private void UpdateAuraVisibility()
     {
         // never over a game or a full-screen video: the glow would cost frames there
-        bool show = _auraBrush != null && !Lite && _mode == Mode.Compact && !_recording.IsRecording && !_gameMode && !_fullscreenHidden && !_hidden;
+        bool show = _auraBrush != null && !Lite && _mode == Mode.Compact && !_recording.IsRecording && !_fullscreenHidden && !_hidden;
         if (show && _auraPaused) { _auraPaused = false; SetupAura(); return; }   // starts the glow again
         if (!show && _auraBrush != null && !_auraPaused)
         {

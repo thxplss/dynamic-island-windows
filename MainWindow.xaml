@@ -179,19 +179,14 @@
                     Margin="0,0,6,0" Visibility="Collapsed">
               <TextBlock x:Name="UnreadText" FontSize="10.5" FontWeight="SemiBold" Foreground="White"/>
             </Border>
-          <Grid VerticalAlignment="Center">
-            <StackPanel x:Name="CompactWeather" Orientation="Horizontal">
-              <TextBlock x:Name="CompactWeatherIcon" FontFamily="{StaticResource SymbolFont}" FontSize="13"
-                         Foreground="{DynamicResource Warm}" VerticalAlignment="Center" Margin="0,0,4,0"/>
-              <TextBlock x:Name="CompactTemp" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            </StackPanel>
+          <StackPanel x:Name="CompactRight" Orientation="Horizontal" VerticalAlignment="Center">
             <StackPanel x:Name="EqBars" Orientation="Horizontal" Visibility="Collapsed" Height="16">
               <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
               <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
               <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
               <Rectangle Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource Accent}" Margin="1,0" RenderTransformOrigin="0.5,0.5"><Rectangle.RenderTransform><ScaleTransform ScaleY="0.4"/></Rectangle.RenderTransform></Rectangle>
             </StackPanel>
-          </Grid>
+          </StackPanel>
           </StackPanel>
         </Grid>
 
@@ -294,7 +289,6 @@
             <v:RubberStack.RenderTransform><TranslateTransform x:Name="TabStripShift"/></v:RubberStack.RenderTransform>
             <RadioButton x:Name="TabHome" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Главная" Tag="&#xE80F;" IsChecked="True" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabMusic" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Музыка" Tag="&#xE8D6;" Checked="Tab_Checked"/>
-            <RadioButton x:Name="TabWeather" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Погода" Tag="&#xE706;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabChat" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Чат" Tag="&#xE8BD;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabTimer" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Таймер" Tag="&#xE916;" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabClip" Style="{StaticResource TabButton}" GroupName="Tabs" Content="Буфер" Tag="&#xE77F;" Checked="Tab_Checked"/>
@@ -354,26 +348,22 @@
                     </StackPanel>
                   </Grid>
                 </Border>
-
-                <Border x:Name="HomeWeather" Grid.Column="1" Style="{StaticResource Tile}" Width="176" Margin="8,0,0,0"
-                        Padding="12,10" Cursor="Hand" MouseLeftButtonUp="HomeWeather_Click">
-                  <Grid>
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto"/>
-                      <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="HomeWIcon" FontFamily="{StaticResource SymbolFont}" FontSize="24"
-                               Foreground="{DynamicResource Warm}" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                      <TextBlock x:Name="HomeWTemp" Text="—" FontSize="18" FontFamily="{StaticResource DisplayFont}"/>
-                      <TextBlock x:Name="HomeWDesc" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Text="Укажите город"/>
-                    </StackPanel>
-                  </Grid>
-                </Border>
               </Grid>
               <!-- Claude Code's plan (its task list), live from its hooks -->
               <Border x:Name="ClaudePlanTile" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="14,10,14,8" Visibility="Collapsed">
                 <v:TaskListView x:Name="ClaudePlanList"/>
+              </Border>
+              <!-- the agent sessions: working, waiting for you, done -->
+              <Border x:Name="HomeSessions" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="12,8" Visibility="Collapsed">
+                <StackPanel x:Name="HomeSessionRows"/>
+              </Border>
+              <!-- the git repositories: branch, what is not sent, what is not committed -->
+              <Border x:Name="HomeGit" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="12,8" Visibility="Collapsed">
+                <StackPanel x:Name="HomeGitRows"/>
+              </Border>
+              <!-- the networks (Tailscale, ZeroTier) and the hosts being watched -->
+              <Border x:Name="HomeNet" Style="{StaticResource Tile}" Margin="4,8,4,0" Padding="10,8" Visibility="Collapsed">
+                <WrapPanel x:Name="HomeNetChips"/>
               </Border>
               <!-- the notifications the island has shown (messages, Claude, timers, downloads): a stack, swipe one away -->
               <v:NotificationStack x:Name="HomeMissed" Margin="4,12,4,0"/>
@@ -553,160 +543,6 @@
               </Border>
             </StackPanel>
 
-            <!-- ======== WEATHER ======== -->
-            <Grid x:Name="WeatherPage" Width="680" Visibility="Collapsed">
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-              </Grid.RowDefinitions>
-
-              <DockPanel Margin="2,0,0,10">
-                <TextBlock Text="Город" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBox x:Name="CityBox" Style="{StaticResource SoftBox}" Width="180" Height="30" KeyDown="CityBox_KeyDown"/>
-                <Button Style="{StaticResource IconButton}" Content="&#xE72C;" FontSize="13" Width="30" Height="30"
-                        Margin="6,0,0,0" ToolTip="Обновить" Click="RefreshWeather_Click"/>
-                <TextBlock x:Name="WeatherStatus" Style="{StaticResource Muted}" VerticalAlignment="Center"
-                           Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
-              </DockPanel>
-
-              <UniformGrid Grid.Row="1" Columns="4" Rows="2">
-                <!-- now -->
-                <Border Style="{StaticResource Tile}" Margin="0,0,5,5" Height="124">
-                  <StackPanel>
-                    <TextBlock x:Name="NowPlace" Style="{StaticResource Caption}" Text="СЕЙЧАС" TextTrimming="CharacterEllipsis"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                      <TextBlock x:Name="NowIcon" FontFamily="{StaticResource SymbolFont}" FontSize="22"
-                                 Foreground="{DynamicResource Warm}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                      <TextBlock x:Name="NowTemp" Text="—" FontSize="30" FontWeight="Light" FontFamily="{StaticResource DisplayFont}"/>
-                    </StackPanel>
-                    <TextBlock x:Name="NowDesc" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="NowFeels" Style="{StaticResource Muted}" FontSize="11" Margin="0,2,0,0"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- wind -->
-                <Border Style="{StaticResource Tile}" Margin="5,0,5,5" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ВЕТЕР"/>
-                    <Grid Margin="0,6,0,0">
-                      <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                      </Grid.ColumnDefinitions>
-                      <Grid Width="62" Height="62">
-                        <Ellipse Stroke="{DynamicResource TrackBg}" StrokeThickness="2"/>
-                        <TextBlock Text="С" FontSize="8.5" Foreground="{DynamicResource Fg3}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,3,0,0"/>
-                        <TextBlock Text="Ю" FontSize="8.5" Foreground="{DynamicResource Fg3}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,3"/>
-                        <Path Data="M 31,9 L 35.5,26 L 31,23 L 26.5,26 Z M 30.2,23 L 31.8,23 L 31.8,53 L 30.2,53 Z"
-                              Fill="{DynamicResource Fg}" RenderTransformOrigin="0.5,0.5">
-                          <Path.RenderTransform>
-                            <RotateTransform x:Name="WindArrow"/>
-                          </Path.RenderTransform>
-                        </Path>
-                      </Grid>
-                      <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="WindSpeed" Text="—" FontSize="17" FontFamily="{StaticResource DisplayFont}"/>
-                        <TextBlock x:Name="WindDir" Style="{StaticResource Muted}" FontSize="11"/>
-                      </StackPanel>
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <!-- humidity -->
-                <Border Style="{StaticResource Tile}" Margin="5,0,5,5" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ВЛАЖНОСТЬ"/>
-                    <TextBlock x:Name="HumidityText" Text="—" FontSize="26" FontFamily="{StaticResource DisplayFont}" Margin="0,6,0,10"/>
-                    <Grid Height="6">
-                      <Border Background="{DynamicResource TrackBg}" CornerRadius="3"/>
-                      <Border Background="#64D2FF" CornerRadius="3" RenderTransformOrigin="0,0.5">
-                        <Border.RenderTransform>
-                          <ScaleTransform x:Name="HumidityScale" ScaleX="0"/>
-                        </Border.RenderTransform>
-                      </Border>
-                    </Grid>
-                    <TextBlock x:Name="DewText" Style="{StaticResource Muted}" FontSize="11" Margin="0,8,0,0"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- pressure -->
-                <Border Style="{StaticResource Tile}" Margin="5,0,0,5" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ДАВЛЕНИЕ"/>
-                    <Grid Width="78" Height="50" Margin="0,8,0,0" HorizontalAlignment="Left">
-                      <Path x:Name="PressureArcBg" Stroke="{DynamicResource TrackBg}" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                      <Path x:Name="PressureArc" Stroke="{DynamicResource Fg}" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                      <TextBlock x:Name="PressureText" Text="—" FontSize="17" FontFamily="{StaticResource DisplayFont}"
-                                 HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
-                    </Grid>
-                    <TextBlock Text="мм рт. ст." Style="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- sun -->
-                <Border Style="{StaticResource Tile}" Margin="0,5,5,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="СОЛНЦЕ"/>
-                    <Canvas Width="120" Height="44" Margin="0,8,0,0" HorizontalAlignment="Left">
-                      <Path Data="M 4,40 Q 60,-18 116,40" Stroke="{DynamicResource TrackBg}" StrokeThickness="2" StrokeDashArray="2 2"/>
-                      <Line X1="0" X2="120" Y1="40" Y2="40" Stroke="{DynamicResource TrackBg}" StrokeThickness="1"/>
-                      <Ellipse x:Name="SunDot" Width="12" Height="12" Fill="{DynamicResource Warm}">
-                        <Ellipse.Effect>
-                          <DropShadowEffect Color="#FFD60A" BlurRadius="10" ShadowDepth="0" Opacity="0.9"/>
-                        </Ellipse.Effect>
-                      </Ellipse>
-                    </Canvas>
-                    <Grid Margin="0,6,0,0">
-                      <TextBlock x:Name="SunriseText" Style="{StaticResource Muted}" FontSize="11"/>
-                      <TextBlock x:Name="SunsetText" Style="{StaticResource Muted}" FontSize="11" HorizontalAlignment="Right"/>
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <!-- uv -->
-                <Border Style="{StaticResource Tile}" Margin="5,5,5,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="УФ-ИНДЕКС"/>
-                    <TextBlock x:Name="UvText" Text="—" FontSize="26" FontFamily="{StaticResource DisplayFont}" Margin="0,6,0,0"/>
-                    <TextBlock x:Name="UvDesc" Style="{StaticResource Muted}" FontSize="11"/>
-                    <Grid Height="6" Margin="0,10,0,0">
-                      <Border CornerRadius="3">
-                        <Border.Background>
-                          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#30D158" Offset="0"/>
-                            <GradientStop Color="#FFD60A" Offset="0.3"/>
-                            <GradientStop Color="#FF9F0A" Offset="0.55"/>
-                            <GradientStop Color="#FF453A" Offset="0.8"/>
-                            <GradientStop Color="#BF5AF2" Offset="1"/>
-                          </LinearGradientBrush>
-                        </Border.Background>
-                      </Border>
-                      <Canvas>
-                        <Ellipse x:Name="UvMarker" Width="10" Height="10" Fill="White" Stroke="Black" StrokeThickness="1" Canvas.Top="-2"/>
-                      </Canvas>
-                    </Grid>
-                  </StackPanel>
-                </Border>
-
-                <!-- precipitation -->
-                <Border Style="{StaticResource Tile}" Margin="5,5,5,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ОСАДКИ"/>
-                    <TextBlock x:Name="PrecipText" Text="—" FontSize="26" FontFamily="{StaticResource DisplayFont}" Margin="0,6,0,0"/>
-                    <TextBlock x:Name="PrecipDesc" Style="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </Border>
-
-                <!-- hourly -->
-                <Border Style="{StaticResource Tile}" Margin="5,5,0,0" Height="124">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ПО ЧАСАМ"/>
-                    <UniformGrid x:Name="HoursPanel" Rows="1" Margin="0,8,0,0"/>
-                  </StackPanel>
-                </Border>
-              </UniformGrid>
-            </Grid>
-
             <!-- ======== CHAT ======== -->
             <Grid x:Name="ChatPage" Width="640" Visibility="Collapsed">
               <Grid.RowDefinitions>
@@ -725,17 +561,6 @@
                     </DataTemplate>
                   </ComboBox.ItemTemplate>
                 </ComboBox>
-                <!-- the voice controls sit left, next to the chat choice: on the right the Claude Code buddy
-                     (on the chat window's edge) covered the voice button -->
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" Margin="8,0,0,0">
-                  <Button x:Name="VoiceNameButton" Style="{StaticResource GhostPill}" Padding="10,5" Margin="0,0,6,0"
-                          ToolTip="Голос Gemini" Click="VoiceName_Click"/>
-                  <Button x:Name="VoiceAssistantButton" Style="{StaticResource GhostPill}" Content="Голос"
-                          Padding="10,5" Margin="0,0,6,0" ToolTip="Голосовой диалог Gemini Live"
-                          Click="VoiceAssistant_Click"/>
-                  <TextBlock x:Name="VoiceStatusText" Style="{StaticResource Muted}" MaxWidth="70" Margin="0,0,6,0"
-                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                   <Button x:Name="ChatSizeButton" Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE740;" ToolTip="Больше места (для входа и капчи)" Click="ChatSize_Click"/>
                   <Button Style="{StaticResource IconButton}" Width="30" Height="30" FontSize="12" Content="&#xE72C;" ToolTip="Обновить" Click="ChatReload_Click"/>
@@ -1002,8 +827,6 @@
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ЗАРЯД УСТРОЙСТВ"/>
                     <TextBlock x:Name="BatteryText" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12.5" Text="Проверяю…"/>
-                    <TextBlock x:Name="PhoneHint" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="11" Opacity="0.6" Cursor="Hand"
-                               Text="Телефон по Wi-Fi: нажмите, чтобы скопировать адрес" MouseLeftButtonUp="PhoneHint_Click"/>
                   </StackPanel>
                 </Border>
               </UniformGrid>
@@ -1226,7 +1049,6 @@
                                 ValueChanged="LiquidSlider_ValueChanged"/>
                   </StackPanel>
                 </Border>
-                <StackPanel x:Name="NewYearHost"/>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="ГРАФИКА" Margin="0,0,0,10"/>
@@ -1255,11 +1077,68 @@
                     <WrapPanel>
                       <CheckBox x:Name="HomeActionsChip" Style="{StaticResource ChipToggle}" Content="Быстрые действия" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeMusicChip" Style="{StaticResource ChipToggle}" Content="Музыка" Click="HomeLayout_Click"/>
-                      <CheckBox x:Name="HomeWeatherChip" Style="{StaticResource ChipToggle}" Content="Погода" Click="HomeLayout_Click"/>
                       <CheckBox x:Name="HomeAppsChip" Style="{StaticResource ChipToggle}" Content="Приложения" Click="HomeLayout_Click"/>
+                      <CheckBox x:Name="HomeNetChip" Style="{StaticResource ChipToggle}" Content="Сеть" Click="HomeLayout_Click"/>
+                      <CheckBox x:Name="HomeClaudeChip" Style="{StaticResource ChipToggle}" Content="Сессии Claude" Click="HomeLayout_Click"/>
+                      <CheckBox x:Name="HomeGitChip" Style="{StaticResource ChipToggle}" Content="Git" Click="HomeLayout_Click"/>
                     </WrapPanel>
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"
                                Text="Порядок плиток меняется прямо на острове: зажмите Ctrl и перетащите плитку — на «Главной» и во вкладке «Система»."/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="GIT-РЕПОЗИТОРИИ" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Папка репозитория в каждой строке. На главной видно ветку, сколько коммитов не отправлено (↑), не взято (↓) и сколько файлов не закоммичено."/>
+                    <TextBox x:Name="GitReposBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="60"
+                             VerticalScrollBarVisibility="Auto" LostFocus="GitReposBox_LostFocus"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="СЕТЬ: УЗЛЫ ДЛЯ ПРОВЕРКИ" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="По одному в строке: «имя=адрес» или просто адрес. Устройство из Tailscale (по имени или адресу) проверяется по его статусу в Tailscale, остальное — пингом. Tailscale и ZeroTier показываются сами."/>
+                    <TextBox x:Name="NetHostsBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="70"
+                             VerticalScrollBarVisibility="Auto" LostFocus="NetHostsBox_LostFocus"/>
+                    <CheckBox x:Name="NetAlertsSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="NetAlerts_Click" Content="Сообщать, когда связь пропала или вернулась"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="USB-УСТРОЙСТВА" Margin="0,0,0,10"/>
+                    <CheckBox x:Name="UsbAlertsSwitch" Style="{StaticResource Switch}" Click="UsbAlerts_Click" Content="Сообщать о подключении и отключении USB-устройств"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="БУФЕР ОБМЕНА" Margin="0,0,0,10"/>
+                    <CheckBox x:Name="ClipProtectSwitch" Style="{StaticResource Switch}" Click="ClipProtect_Click" Content="Прятать ключи и пароли в истории и забывать их через 3 минуты"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="СИНХРОНИЗАЦИЯ" Margin="0,0,0,10"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8" Text="Вид и поведение, заметки, будильники и запомненное одинаковы на двух ПК одной сети Tailscale. Пароли, входы, токены, мониторы и пути не передаются никогда."/>
+                    <CheckBox x:Name="SyncSwitch" Style="{StaticResource Switch}" Click="SyncSwitch_Click" Content="Синхронизировать с другим ПК"/>
+                    <TextBox x:Name="SyncPeerBox" Style="{StaticResource SoftBox}" Height="30" Margin="0,8,0,0" LostFocus="SyncPeerBox_LostFocus" ToolTip="Имя второго ПК в Tailscale или его адрес 100.x.x.x"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                      <Button Style="{StaticResource AccentPill}" Padding="14,7" Margin="0,0,8,0" Content="Создать код" Click="SyncCreate_Click"/>
+                      <Button Style="{StaticResource GhostPill}" Padding="14,7" Margin="0,0,8,0" Content="Ввести код" Click="SyncEnter_Click"/>
+                      <Button x:Name="SyncNowButton" Style="{StaticResource GhostPill}" Padding="14,7" Margin="0,0,8,0" Content="Синхронизировать сейчас" Click="SyncNow_Click" Visibility="Collapsed"/>
+                      <Button x:Name="SyncForgetButton" Style="{StaticResource GhostPill}" Padding="14,7" Content="Забыть пару" Click="SyncForget_Click" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <StackPanel x:Name="SyncCodePanel" Visibility="Collapsed" Margin="0,8,0,0">
+                      <TextBox x:Name="SyncCodeBox" Style="{StaticResource SoftBox}" Height="30"/>
+                      <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button x:Name="SyncCodeCopy" Style="{StaticResource GhostPill}" Padding="12,5" Content="Копировать код" Click="SyncCodeCopy_Click"/>
+                        <Button x:Name="SyncCodeJoin" Style="{StaticResource AccentPill}" Padding="12,5" Content="Подключиться" Click="SyncJoin_Click" Visibility="Collapsed"/>
+                      </StackPanel>
+                      <TextBlock x:Name="SyncCodeHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="SyncStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" Text="Atoll слушает только адрес Tailscale. При первом запуске Windows может спросить разрешение: разрешите для частных сетей."/>
                   </StackPanel>
                 </Border>
                 <StackPanel x:Name="IslandHost"/>
@@ -1288,6 +1167,9 @@
                                Text="Передвиньте остров, пока программа впереди, — он запомнит это место и будет сам уезжать туда, когда она впереди. «Выровнять по центру» в меню острова возвращает этой программе обычное место."/>
                     <CheckBox x:Name="LockSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Закрепить на месте (не перетаскивать)"/>
                     <CheckBox x:Name="MonitorSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Переходить на монитор, где сейчас курсор"/>
+                    <CheckBox x:Name="DualSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Остров на каждом мониторе"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
+                               Text="На втором мониторе появляется свой остров: его можно двигать и прятать отдельно. Оформление и настройки общие. Горячие клавиши, значок в трее и связь с Claude Code остаются у первого острова. Переход за курсором при этом выключен."/>
                     <Button Style="{StaticResource AccentPill}" HorizontalAlignment="Left" Margin="0,8,0,0" Padding="14,7"
                             Click="ResetPosition_Click" ToolTip="Поставить остров ровно по центру вверху экрана">
                       <StackPanel Orientation="Horizontal">
@@ -1318,37 +1200,6 @@
                     <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"
                                Text="На экране блокировки Windows программы показывать ничего не могут, поэтому остров рассказывает потом: сообщения, звонки и другие уведомления, пришедшие, пока ПК был заблокирован."/>
                     <CheckBox x:Name="FullscreenSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Прятать в играх и полноэкранном режиме"/>
-                    <CheckBox x:Name="GameStatsSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="В играх показывать FPS и нагрузку вместо полного скрытия"/>
-                    <StackPanel x:Name="GameAppsBlock" Margin="18,0,0,0">
-                      <CheckBox x:Name="GameOnlyListedSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Только в выбранных программах"/>
-                      <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,8"
-                                 Text="Браузеры и Проводник никогда не считаются играми: поверх них во весь экран остров просто прячется"/>
-                      <StackPanel x:Name="GameAppsList">
-                        <WrapPanel x:Name="GameAppChips"/>
-                        <TextBlock x:Name="GameAppsEmpty" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
-                                   Text="Добавьте свои игры: выберите запущенную игру в списке или найдите её .exe или папку на диске — подойдёт любая игра"/>
-                        <DockPanel Margin="0,0,0,6">
-                          <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Padding="12,6" Margin="8,0,0,0" Content="Добавить" Click="GameAppAdd_Click"/>
-                          <ComboBox x:Name="GameAppPicker" Style="{StaticResource SoftCombo}" ToolTip="Программы, запущенные сейчас"/>
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                          <TextBlock Text="Или выберите на диске:" Style="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center" Margin="2,0,8,0"/>
-                          <Button Style="{StaticResource GhostPill}" Padding="12,5" Margin="0,0,6,0" Content="Программа…" Click="GameAppProgram_Click"
-                                  ToolTip="Любой .exe — даже если программа сейчас не запущена"/>
-                          <Button Style="{StaticResource GhostPill}" Padding="12,5" Content="Папка…" Click="GameAppFolder_Click"
-                                  ToolTip="Всё, что запускается из этой папки (например, папка с игрой)"/>
-                        </StackPanel>
-                      </StackPanel>
-                    </StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                      <Button x:Name="FpsGrantButton" DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Padding="12,5"
-                              Content="Разрешить" Visibility="Collapsed" Click="FpsGrant_Click"/>
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="FpsStatus" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
-                        <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"
-                                   Text="Поверх игр в «эксклюзивном полноэкранном» режиме ничего показать нельзя — выберите «Оконный без рамки»."/>
-                      </StackPanel>
-                    </DockPanel>
                   </StackPanel>
                 </Border>
                   </StackPanel>
@@ -1368,6 +1219,7 @@
                     <CheckBox x:Name="LayoutSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Показывать смену раскладки"/>
                     <CheckBox x:Name="LevelsSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Показывать громкость и яркость рядом с островом"/>
                     <CheckBox x:Name="ProgressSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Копирование, распаковка и другие долгие задачи — на острове"/>
+                    <CheckBox x:Name="ClaudeSideSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Работа Claude Code — отдельным островком справа"/>
                     <CheckBox x:Name="KaraokeSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Слова песни прямо в острове (караоке)"/>
                     <CheckBox x:Name="PlayerVolumeSwitch" Style="{StaticResource Switch}" Click="Behavior_Click" Content="Громкость — ползунком самого плеера (YouTube в браузере, Spotify)"/>
                     <TextBlock x:Name="PlayerVolumeStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,-4,0,6"/>
@@ -1375,6 +1227,24 @@
                       <Button Style="{StaticResource GhostPill}" Padding="12,5" Margin="0,0,6,0" Content="Расширение для браузера…" Click="BrowserExtension_Click"
                               ToolTip="Chrome, Edge, Brave, Opera, Яндекс: откроется папка расширения и страница расширений"/>
                     </StackPanel>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="SPOTIFY: ГРОМКОСТЬ САМОГО SPOTIFY" Margin="0,0,0,6"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Ползунок громкости на вкладке «Музыка» двигает ползунок внутри Spotify (нужен Premium). Один раз: на developer.spotify.com/dashboard создайте приложение, в Redirect URIs добавьте адрес ниже, скопируйте Client ID сюда и нажмите «Подключить». Вход делаете вы сами в браузере."/>
+                    <DockPanel Margin="0,0,0,6">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Padding="12,5" Margin="8,0,0,0" Content="Копировать адрес" Click="SpotifyCopyRedirect_Click"/>
+                      <TextBlock Text="http://127.0.0.1:47814/callback" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBox x:Name="SpotifyClientIdBox" Style="{StaticResource SoftBox}" Height="30" LostFocus="SpotifyClientIdBox_LostFocus" ToolTip="Client ID вашего приложения Spotify"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                      <Button x:Name="SpotifyConnectButton" Style="{StaticResource AccentPill}" Padding="14,7" Margin="0,0,8,0" Content="Подключить" Click="SpotifyConnect_Click"/>
+                      <Button x:Name="SpotifyDisconnectButton" Style="{StaticResource GhostPill}" Padding="14,7" Margin="0,0,8,0" Content="Отключить" Click="SpotifyDisconnect_Click" Visibility="Collapsed"/>
+                      <Button Style="{StaticResource GhostPill}" Padding="14,7" Content="Открыть dashboard" Click="SpotifyDashboard_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="SpotifyStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
@@ -1445,19 +1315,6 @@
                 </Border>
                   </StackPanel>
                   <StackPanel Tag="ИИ-агенты|&#xE8BD;" Visibility="Collapsed">
-                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
-                  <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="ГОЛОСОВОЙ АССИСТЕНТ · GEMINI LIVE"/>
-                    <TextBlock Text="API-ключ Gemini" Margin="0,8,0,4"/>
-                    <PasswordBox x:Name="GeminiVoiceApiKeyBox" Style="{StaticResource SoftPasswordBox}" Height="30"
-                                 PasswordChanged="GeminiVoiceApiKeyBox_Changed"/>
-                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" FontSize="11" Margin="0,5,0,0"
-                               Text="Если поле пустое, используется GEMINI_API_KEY."/>
-                    <StackPanel Margin="0,10,0,0">
-                      <v:Scrubber x:Name="VoiceVolumeSlider" Minimum="0" Maximum="100" Step="1" ValueChanged="VoiceVolumeSlider_ValueChanged"/>
-                    </StackPanel>
-                  </StackPanel>
-                </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
                   <StackPanel>
                     <DockPanel>
@@ -1569,9 +1426,7 @@
         <Canvas x:Name="RippleLayer" IsHitTestVisible="False"/>
       </Grid>
         <!-- the New Year garland around the folded pill (Settings > Layout): reaches outside the island, moves with it -->
-        <v:GarlandView x:Name="Garland" Margin="-30,-14,-30,-72" IsHitTestVisible="False" Visibility="Collapsed"/>
         <!-- the New Year's snow settling on the pill, and frost in its corners -->
-        <v:SnowView x:Name="SnowLayer" Margin="-70,-24,-70,-120" IsHitTestVisible="False" Visibility="Collapsed"/>
       </Grid>
     </Border>
   </Grid>

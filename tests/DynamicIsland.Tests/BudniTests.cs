@@ -206,11 +206,11 @@ public class DayPlanTests
     }
 
     [Fact]
-    public void Morning_WithoutWeather_TheDateAndTodaysFirstMeeting()
+    public void Morning_TheDateAndTodaysFirstMeeting()
     {
         var now = new DateTime(2026, 12, 7, 8, 0, 0);
         var ru = CultureInfo.GetCultureInfo("ru-RU");
-        var (title, text, first) = DayPlan.Morning(now, null,
+        var (title, text, first) = DayPlan.Morning(now,
             [
                 Meeting(now.AddHours(-1)),                    // over
                 Meeting(now.Date, "Весь день", allDay: true),

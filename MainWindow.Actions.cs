@@ -16,7 +16,7 @@ public partial class MainWindow
     {
         ["region"] = ("#3A9BFF", "#0A6CE0"), ["full"] = ("#7B79F7", "#4B49C9"), ["ocr"] = ("#FFB340", "#F08A00"),
         ["qr"] = ("#4AE06F", "#22B348"), ["picker"] = ("#FF5C7F", "#E0264F"), ["cleantext"] = ("#6FDBFF", "#2BA6D6"),
-        ["record"] = ("#FF6B61", "#E0352B"), ["command"] = ("#A0A0A8", "#6C6C74"),
+        ["record"] = ("#FF6B61", "#E0352B"), ["recarea"] = ("#FF9A5C", "#E0602B"), ["command"] = ("#A0A0A8", "#6C6C74"),
     };
 
     private static Brush ChipBrush(string id)
@@ -37,6 +37,7 @@ public partial class MainWindow
         ("picker", "", L.T("Пипетка")),
         ("cleantext", "", L.T("Чистый текст")),
         ("record", "", L.T("Запись экрана")),
+        ("recarea", "\uE7B3", L.T("Запись области")),
         ("command", "", L.T("Команда")),
     ];
 
@@ -79,7 +80,7 @@ public partial class MainWindow
 
         foreach (var (id, glyph, label) in wide.Concat(round))
         {
-            bool rec = id == "record" && _recording.IsRecording;
+            bool rec = (id == "record" || id == "recarea") && _recording.IsRecording;
             var (top, _) = ActionColors.GetValueOrDefault(id, ("#3A9BFF", "#0A6CE0"));
             var b = new Button
             {
@@ -100,39 +101,30 @@ public partial class MainWindow
             b.Click += (_, _) => _ = RunAction(id);
             ActionsGrid.Children.Add(b);
         }
+        if (_recording.IsRecording)
+        {
+            // pause / go on, only while something is being recorded
+            var pause = new Button
+            {
+                Style = (Style)FindResource("RoundAction"),
+                Tag = _recording.IsPaused ? "\uE768" : "\uE769",
+                Content = _recording.IsPaused ? L.T("Дальше") : L.T("Пауза"),
+                Width = round.Count == 0 ? 113 : roundWidth,
+                Foreground = TintText("#FFB340"),
+                Background = TintBrush("#FFB340", 0x22),
+            };
+            pause.Click += (_, _) => TogglePauseRecording();
+            ActionsGrid.Children.Add(pause);
+        }
 
         bool actions = _settings.HomeActions && ActionsGrid.Children.Count > 0;
         ActionsGrid.Visibility = actions ? Visibility.Visible : Visibility.Collapsed;
         HomeMusic.Visibility = _settings.HomeMusic ? Visibility.Visible : Visibility.Collapsed;
-        HomeWeather.Visibility = _settings.HomeWeather ? Visibility.Visible : Visibility.Collapsed;
-        HomeStrips.Visibility = _settings.HomeMusic || _settings.HomeWeather ? Visibility.Visible : Visibility.Collapsed;
+        HomeStrips.Visibility = _settings.HomeMusic ? Visibility.Visible : Visibility.Collapsed;
         HomeStrips.Margin = new Thickness(4, actions ? 6 : 0, 4, 0);
         HomeApps.Visibility = _settings.HomeApps ? Visibility.Visible : Visibility.Collapsed;
 
-        // weather alone stretches over the whole row
-        if (!_settings.HomeMusic)
-        {
-            HomeStrips.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
-            HomeStrips.ColumnDefinitions[1].Width = GridLength.Auto;
-            Grid.SetColumn(HomeWeather, 0);
-            Grid.SetColumnSpan(HomeWeather, 2);
-            HomeWeather.Width = double.NaN;
-            HomeWeather.Margin = new Thickness(0);
-        }
-        else
-        {
-            // the weather after the music, or before it (Ctrl + drag one onto the other)
-            bool weatherFirst = _settings.HomeWeatherFirst;
-            HomeStrips.ColumnDefinitions[0].Width = weatherFirst ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
-            HomeStrips.ColumnDefinitions[1].Width = weatherFirst ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-            Grid.SetColumn(HomeMusic, weatherFirst ? 1 : 0);
-            Grid.SetColumn(HomeWeather, weatherFirst ? 0 : 1);
-            Grid.SetColumnSpan(HomeWeather, 1);
-            HomeWeather.Width = 176;
-            HomeWeather.Margin = new Thickness(weatherFirst ? 0 : 8, 0, weatherFirst ? 8 : 0, 0);
-        }
-
-        if (!actions && !_settings.HomeMusic && !_settings.HomeWeather)
+        if (!actions && !_settings.HomeMusic)
         {
             // never leave Home empty
             HomeStrips.Visibility = Visibility.Visible;
@@ -156,6 +148,7 @@ public partial class MainWindow
                 case "picker": await PickColorAsync(); break;
                 case "cleantext": CleanClipboard(); break;
                 case "record": ToggleRecording(); break;
+                case "recarea": await RecordAreaAsync(); break;
                 case "command": RunCommand(); break;
             }
         }
@@ -316,6 +309,8 @@ public partial class MainWindow
 
     private void InitRecording()
     {
+        RecDot.Cursor = System.Windows.Input.Cursors.Hand;
+        RecDot.MouseLeftButtonUp += (_, e) => { e.Handled = true; TogglePauseRecording(); };   // the red dot pauses
         _recording.Finished += (path, error) => Dispatcher.BeginInvoke(() =>
         {
             BuildHome();
@@ -332,14 +327,44 @@ public partial class MainWindow
         });
     }
 
-    private void ToggleRecording()
+    /// <summary>Pick a rectangle, then record only it (on the screen it is on).</summary>
+    private async Task RecordAreaAsync()
+    {
+        if (_recording.IsRecording) { _recording.Stop(); return; }
+        // in a game the picker would take the focus: the whole screen is recorded instead
+        if (FullscreenInFront) { ToggleRecording(); return; }
+        var (desktop, bounds) = await CaptureWithoutIslandAsync();
+        var picked = await RegionPicker.PickRegionAsync(desktop);
+        if (picked is not { } p) return;
+        var r = new System.Drawing.Rectangle(bounds.X + p.Rect.X, bounds.Y + p.Rect.Y, p.Rect.Width, p.Rect.Height);
+        var center = new System.Drawing.Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+        var screen = System.Windows.Forms.Screen.AllScreens.FirstOrDefault(s => s.Bounds.Contains(center))
+                     ?? System.Windows.Forms.Screen.FromHandle(_hwnd);
+        var inside = System.Drawing.Rectangle.Intersect(r, screen.Bounds);   // a rectangle over two screens: the part on the one with its centre
+        if (inside.Width < 32 || inside.Height < 32) { ShowToast("", L.T("Область слишком маленькая"), ""); return; }
+        inside.Offset(-screen.Bounds.X, -screen.Bounds.Y);
+        ToggleRecording(screen.DeviceName, inside);
+    }
+
+    private void TogglePauseRecording()
+    {
+        if (!_recording.TogglePause()) return;
+        BuildHome();
+        UpdateEyesVisibility();
+        ShowToast("", _recording.IsPaused ? L.T("Запись на паузе") : L.T("Запись продолжается"), "", null,
+            (Brush)FindResource("Danger"), ms: 1400);
+    }
+
+    private void ToggleRecording(string? device = null, System.Drawing.Rectangle? region = null)
     {
         if (_recording.IsRecording)
         {
             _recording.Stop();
             return;
         }
-        _recording.Start(_settings.RecordSystemAudio, _settings.RecordMicrophone);
+        // the screen this island is on (the second island records its own screen)
+        _recording.Start(_settings.RecordSystemAudio, _settings.RecordMicrophone,
+            device ?? System.Windows.Forms.Screen.FromHandle(_hwnd).DeviceName, region);
         BuildHome();
         if (_mode != Mode.Compact) SetMode(Mode.Compact);
         UpdateEyesVisibility();
@@ -351,7 +376,8 @@ public partial class MainWindow
             (false, true) => L.T("с микрофоном"),
             _ => L.T("без звука"),
         };
-        ShowToast("", L.T("Запись экрана началась"), L.F("{0} · стоп: Ctrl+Alt+R или кнопка на «Главной»", what),
+        ShowToast("", region != null ? L.T("Запись области началась") : L.T("Запись экрана началась"),
+            L.F("{0} · стоп: Ctrl+Alt+R, пауза: Ctrl+Alt+P", what),
             null, (Brush)FindResource("Danger"), ms: 2200);
     }
 

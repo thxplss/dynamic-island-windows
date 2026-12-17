@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using DynamicIsland.Services;
 
 namespace DynamicIsland.Views;
 
@@ -19,10 +20,18 @@ public sealed class VisualizerView : FrameworkElement
 
     public VisualizerView() { IsHitTestVisible = false; }
 
+    private long _drawnAt;
+    private const double MinGapSeconds = 1 / 30.0;
+
     public void Push(float[] bands)
     {
         if (_bands.Length != bands.Length) _bands = new float[bands.Length];
         Array.Copy(bands, _bands, bands.Length);
+        // not while an island moves, and not faster than 30 a second: the bands come faster than the eye needs them
+        if (Ambient.Moving) return;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if ((now - _drawnAt) < MinGapSeconds * System.Diagnostics.Stopwatch.Frequency) return;
+        _drawnAt = now;
         InvalidateVisual();
     }
 

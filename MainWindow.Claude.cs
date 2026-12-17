@@ -6,7 +6,8 @@ namespace DynamicIsland;
 /// <summary>Claude Code: answer permission prompts and see "done" messages without switching to the terminal.</summary>
 public partial class MainWindow
 {
-    private readonly ClaudeBridge _bridge = new();
+    // one server for the PC: the second island listens to the first one's (both show what Claude Code asks)
+    private ClaudeBridge _bridge = new();
     private readonly Queue<ClaudeBridge.PermissionRequest> _claudeQueue = new();
     private ClaudeBridge.PermissionRequest? _claudeCurrent;
     private string _claudeInfoText = "";
@@ -15,15 +16,35 @@ public partial class MainWindow
     {
         ClaudeCopyButton.Label = L.T("Копировать");
         PerfReportButton.Label = L.T("Скопировать отчёт о плавности");
-        _bridge.PermissionRequested += req => Dispatcher.BeginInvoke(() => EnqueuePermission(req));
-        _bridge.Notified += n => Dispatcher.BeginInvoke(() => OnClaudeNotice(n));
-        _bridge.PlanChanged += p => Dispatcher.BeginInvoke(() => ShowClaudePlan(p));
-        _bridge.EventArrived += agent => Dispatcher.BeginInvoke(() => OnHookEvent(agent));
-        _bridge.CheckArrived += nonce => { lock (_hookChecks) if (_hookChecks.Remove(nonce, out var done)) done.TrySetResult(); };
         _planFade.Tick += (_, _) => { _planFade.Stop(); ClaudePlanTile.Visibility = Visibility.Collapsed; RefitIsland(); };
-        _bridge.Start();
-        // test and picture runs leave the user's ~/.claude and ~/.codex alone
-        if (!App.TestRun) ClaudeHooks.RefreshScript();
+        // the hooks' server is one per PC and the first island starts it; the second listens to the same one, so
+        // whoever answers a request first (a click on either island) settles it and the other island lets it go
+        if (IsSecond && Application.Current.MainWindow is MainWindow first) _bridge = first._bridge;
+        var bridge = _bridge;
+        Action<ClaudeBridge.PermissionRequest> onPermission = req => Dispatcher.BeginInvoke(() => EnqueuePermission(req));
+        Action<ClaudeBridge.Notice> onNotice = n => Dispatcher.BeginInvoke(() => OnClaudeNotice(n));
+        Action<ClaudePlan.Snapshot> onPlan = p => Dispatcher.BeginInvoke(() => ShowClaudePlan(p));
+        Action<string> onEvent = agent => Dispatcher.BeginInvoke(() => OnHookEvent(agent));
+        Action<string> onCheck = nonce => { lock (_hookChecks) if (_hookChecks.Remove(nonce, out var done)) done.TrySetResult(); };
+        bridge.PermissionRequested += onPermission;
+        bridge.Notified += onNotice;
+        bridge.PlanChanged += onPlan;
+        bridge.EventArrived += onEvent;
+        bridge.CheckArrived += onCheck;
+        Closed += (_, _) =>
+        {
+            bridge.PermissionRequested -= onPermission;
+            bridge.Notified -= onNotice;
+            bridge.PlanChanged -= onPlan;
+            bridge.EventArrived -= onEvent;
+            bridge.CheckArrived -= onCheck;
+        };
+        if (!IsSecond)
+        {
+            bridge.Start();
+            // test and picture runs leave the user's ~/.claude and ~/.codex alone
+            if (!App.TestRun) ClaudeHooks.RefreshScript();
+        }
         FillChatProviders();
     }
 
@@ -89,6 +110,10 @@ public partial class MainWindow
                   : string.IsNullOrWhiteSpace(n.Title) ? n.Agent : n.Title;
         var project = string.IsNullOrEmpty(n.Project) ? "" : n.Project + " · ";
         var preview = n.Message.Replace('\n', ' ').Trim();
+        // a long run says how long it took (the registry kept it when the session went from working to done)
+        if (n.Kind == "stop" && ClaudeSessions.Snapshot().FirstOrDefault(x => x.Project == n.Project && x.Agent == n.Agent && x.State == SessionState.Done) is { } finished
+            && finished.Ran >= TimeSpan.FromMinutes(2))
+            project += L.F("{0} мин", (int)Math.Round(finished.Ran.TotalMinutes)) + " · ";
 
         _claudeInfoText = n.Message;
         var (glyph, brush) = AgentLook(n.Agent);

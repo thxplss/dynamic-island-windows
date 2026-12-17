@@ -108,15 +108,9 @@ public partial class MainWindow
         _settings.AccentColor = t.Accent;
         _settings.Aura = t.Aura;
         _settings.Scene = t.Scene;
-        if (t.Id == "newyear")
-        {
-            if (!NewYearOn) _settings.NewYearMode = "on";
-            if (string.IsNullOrEmpty(_settings.Garland)) _settings.Garland = "lights";
-        }
         if (IsGlassScene(t.Scene)) _settings.Glass = true;   // a glass theme is glass
         _settings.Save();
         ApplyScene();
-        ApplyNewYear();
         ApplyTheme();
         ApplyThemeLocal();
         ApplyGlass();

@@ -18,6 +18,7 @@ public partial class MainWindow
     private bool IsHiddenApp(IntPtr fg)
     {
         if (_settings.HideInApps.Count == 0 || fg == IntPtr.Zero || fg == _hwnd) return false;
+        if (!Native.OnSameMonitor(fg, _hwnd)) return false;   // the program is on the other screen: this island stays
         Native.GetWindowThreadProcessId(fg, out uint pid);
         if (pid == 0 || pid == (uint)Environment.ProcessId) return false;
         if (pid != _hiddenPid)
@@ -46,18 +47,14 @@ public partial class MainWindow
             finally { p.Dispose(); }
         }
         HideAppPicker.Items.Clear();
-        GameAppPicker.Items.Clear();
         foreach (var n in names)
         {
             HideAppPicker.Items.Add(n);
-            if (!FpsMeter.NotGames.Contains(n, StringComparer.OrdinalIgnoreCase)) GameAppPicker.Items.Add(n);
         }
         BuildHideAppChips();
-        BuildGameAppChips();
     }
 
     private void BuildHideAppChips() => BuildAppChips(HideAppChips, HideAppsEmpty, _settings.HideInApps, BuildHideAppChips);
-    private void BuildGameAppChips() => BuildAppChips(GameAppChips, GameAppsEmpty, _settings.GameStatsApps, BuildGameAppChips);
 
     private void BuildAppChips(WrapPanel chips, TextBlock empty, List<string> list, Action rebuild)
     {
@@ -83,7 +80,6 @@ public partial class MainWindow
     }
 
     private void HideAppAdd_Click(object sender, RoutedEventArgs e) => AddAppFrom(HideAppPicker, _settings.HideInApps, BuildHideAppChips);
-    private void GameAppAdd_Click(object sender, RoutedEventArgs e) => AddAppFrom(GameAppPicker, _settings.GameStatsApps, BuildGameAppChips);
 
     private void AddAppFrom(ComboBox picker, List<string> list, Action rebuild)
     {
@@ -105,18 +101,6 @@ public partial class MainWindow
     {
         if (PickPath(folder: true, L.T("Перед программами из какой папки прятать остров")) is { } path)
             AddApp(path, _settings.HideInApps, BuildHideAppChips);
-    }
-
-    private void GameAppProgram_Click(object sender, RoutedEventArgs e)
-    {
-        if (PickPath(folder: false, L.T("Для какой программы показывать FPS"), ProgramFilter) is { } path)
-            AddApp(path, _settings.GameStatsApps, BuildGameAppChips);
-    }
-
-    private void GameAppFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (PickPath(folder: true, L.T("Для программ из какой папки показывать FPS")) is { } path)
-            AddApp(path, _settings.GameStatsApps, BuildGameAppChips);
     }
 
     private static string ProgramFilter => L.T("Программы") + "|*.exe|" + L.T("Все файлы") + "|*.*";

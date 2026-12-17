@@ -24,10 +24,14 @@ public partial class MainWindow : Window
     /// garland (its upper lights) and the snow settling on its top, in the taskbar and on the other edges too (with
     /// none there, the window's edge cut them off); floating without them, a little for the glow.
     /// </summary>
-    private double IslandTopMargin => TopNotch ? 0 : GarlandKind.Length > 0 || SnowOn ? 20 : _edge == Edge.Free ? 8 : 0;
+    private double IslandTopMargin => TopNotch ? 0 : _edge == Edge.Free ? 8 : 0;
     private const double CompactHeight = 36;
 
     private readonly Settings _settings = Settings.Current;
+    /// <summary>Where this island is (the second island, on the other monitor, has a place of its own).</summary>
+    private readonly WindowPlace _place;
+    /// <summary>The second island: a real window of its own on another monitor. It leaves what exists once per PC (tray, shortcuts, servers) to the first.</summary>
+    internal bool IsSecond { get; }
     private readonly Random _rng = new();
 
     // the outline: width, height, corner radius (each its own spring, see MotionSpec), and how far it is lifted away
@@ -58,8 +62,13 @@ public partial class MainWindow : Window
     private Forms.NotifyIcon? _tray;
     private IntPtr _hwnd;
 
-    public MainWindow(string[] args)
+    public MainWindow(string[] args, bool second = false)
     {
+        IsSecond = second;
+        _place = new WindowPlace(_settings, second);
+        // a window that closes while it moves must not leave the looks held back for good
+        Closed += (_, _) => { if (_rendering) { _rendering = false; CompositionTarget.Rendering -= OnRendering; Ambient.MoveEnded(); } };
+        if (second && Application.Current.MainWindow is MainWindow first) { _timer = first._timer; _apps = first._apps; }
         InitializeComponent();
         ApplyMotionLevel();
 #if DEBUG
@@ -87,11 +96,12 @@ public partial class MainWindow : Window
         foreach (var ev in new[] { PreviewMouseLeftButtonDownEvent, PreviewMouseLeftButtonUpEvent, MouseLeaveEvent })
         {
             bool down = ev == PreviewMouseLeftButtonDownEvent;
-            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Primitives.ButtonBase), ev, new RoutedEventHandler((s, _) => SwellPill((FrameworkElement)s, down)));
+            EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Primitives.ButtonBase), ev, new RoutedEventHandler((s, _) => { if (IsMine(s)) SwellPill((FrameworkElement)s, down); }));
         }
         // every context menu of the island (right click, voices, apps, themes): above the island while it is open
         EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler((m, _) =>
         {
+            if (!IsMine(m)) return;
             _menusOpen++;
             if (PresentationSource.FromVisual((Visual)m) is System.Windows.Interop.HwndSource src) Native.KeepTopmost(src.Handle);
             // it grows out of a pill (Dynamic menu), its glass with it
@@ -99,12 +109,14 @@ public partial class MainWindow : Window
         }));
         // menus are glass where Windows can blur (and the person hasn't turned transparency off)
         Application.Current.Resources["MenuBg"] = new SolidColorBrush(MenuGlass ? Color.FromArgb(0xA8, 0x1E, 0x1E, 0x24) : Color.FromArgb(0xF2, 0x1E, 0x1E, 0x22));
-        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((_, _) =>
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.ClosedEvent, new RoutedEventHandler((m, _) =>
         {
+            if (!IsMine(m)) return;
             _menusOpen = Math.Max(0, _menusOpen - 1);
             if (_menusOpen == 0 && _mode == Mode.Expanded && !CursorOnIsland()) _collapseDelay.Start();   // closed away from the island: it folds as on leaving
         }));
 
+        if (IsSecond) { Karaoke.MaxFps = 20; Character.MusicFps = 15; }   // the one you are not looking at: a gentler pace
         PlaceWindow();
         _tick.Tick += (_, _) => Measure("tick", OnTick);
         Island.LostMouseCapture += (_, _) => { if (_dragging) Dispatcher.BeginInvoke(EndLostDrag, DispatcherPriority.Input); };
@@ -130,6 +142,18 @@ public partial class MainWindow : Window
 
     [System.Runtime.InteropServices.DllImport("dwmapi.dll")] private static extern int DwmFlush();
 
+    /// <summary>
+    /// Class handlers are registered once per window, so with two islands each hears the other's buttons and menus:
+    /// a thing belongs to the window it sits in (a menu with no owner is the first island's).
+    /// </summary>
+    private bool IsMine(object? what)
+    {
+        DependencyObject? d = what as DependencyObject;
+        if (d is ContextMenu cm) d = cm.PlacementTarget ?? (DependencyObject)cm;
+        var w = d == null ? null : Window.GetWindow(d);
+        return w == null ? !IsSecond : ReferenceEquals(w, this);
+    }
+
     private async Task OnLoadedAsync(string[] args)
     {
 #if DEBUG   // tests, pictures and demo videos: not in the release build
@@ -145,7 +169,7 @@ public partial class MainWindow : Window
         // the last start never got as far as showing the island: light graphics before any glass or effect runs
         // (only for this start, unless two starts in a row failed: being closed in its first seconds — by the setup, a
         // shutdown — once switched light graphics on for good, and the island looked worse ever after)
-        bool rescued = StartupGuard.PreviousFailed && _settings.LiteGraphics != true;
+        bool rescued = !IsSecond && StartupGuard.PreviousFailed && _settings.LiteGraphics != true;
         var liteBefore = _settings.LiteGraphics;
         if (rescued)
         {
@@ -156,7 +180,8 @@ public partial class MainWindow : Window
         }
         // up for a few seconds: this start counts as good
         var up = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        up.Tick += (_, _) =>
+        if (IsSecond) up.Tick += (_, _) => up.Stop();
+        else up.Tick += (_, _) =>
         {
             up.Stop(); StartupGuard.Done();
             if (rescued && _settings.StartRescues < 2) { _settings.LiteGraphics = liteBefore; _settings.Save(); Log.Write("start: light graphics back as they were (from the next start)"); }
@@ -170,7 +195,7 @@ public partial class MainWindow : Window
         Safely("home", InitHome);
         Safely("settings page", InitSettingsPage);
         Safely("buddy", InitBuddyReactions);
-        Safely("updates", InitUpdates);
+        if (!IsSecond) Safely("updates", InitUpdates);
         Safely("control center", InitControlCenter);
         Safely("apps", InitApps);
         Safely("photo", ApplyPhoto);
@@ -185,9 +210,8 @@ public partial class MainWindow : Window
         Safely("claude", InitClaude);
         Safely("recording", InitRecording);
         Safely("extras", InitExtras);
-        Safely("phones", InitPhones);
         Safely("while away", InitWhileAway);
-        Safely("media link", InitMediaLink);
+        if (!IsSecond) Safely("media link", InitMediaLink);
 
         OnTick();
         _tick.Start();
@@ -195,13 +219,14 @@ public partial class MainWindow : Window
         _gaze.Start();
         _watch.Start();
         ScheduleBlink();
-        Safely("tray", CreateTray);
+        if (!IsSecond) Safely("tray", CreateTray);
+        if (IsSecond) Safely("two islands", InitSecondIsland); else Safely("two islands", InitFirstIsland);
 
         if (rescued)
             _ = Dispatcher.InvokeAsync(() => ShowToast("\uE7BA", L.T("Включена облегчённая графика"),
                 L.T("Прошлый запуск не удался, поэтому эффекты выключены. Вернуть: Настройки → Внешний вид → Графика."), ms: 8000),
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        if (_settings.Hidden) HideIsland(animate: false);
+        if (_place.Hidden) HideIsland(animate: false);
         else Emerge();   // here, in the Loaded handler, before the first frame is drawn: no flash of the pill at start
 
 #if DEBUG   // tests, pictures and demo videos: not in the release build
@@ -214,7 +239,7 @@ public partial class MainWindow : Window
             {
                 var tab = args[i + 1] switch
                 {
-                    "music" => TabMusic, "weather" => TabWeather, "chat" => TabChat,
+                    "music" => TabMusic, "chat" => TabChat,
                     "timer" => TabTimer, "clip" => TabClip, "notes" => TabNotes,
                     "calendar" => TabCalendar, "system" => TabSystem, "widgets" => TabWidgets,
                     "settings" => TabSettings, _ => TabHome,
@@ -278,26 +303,6 @@ public partial class MainWindow : Window
                     Log.Write("glass: folded again: " + State());
                     await Task.Delay(5000);
                     Log.Write("glass: folded, 6 s later: " + State());
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "weathertest")   // test: the weather fallbacks for places Open-Meteo can't serve
-                {
-                    Settings.ReadOnly = true;
-                    foreach (var fb in new[] { false, true })
-                        foreach (var city in new[] { "Москва", "Новозыбков", "Kyiv" })
-                        {
-                            var ws = new WeatherService { TestFallback = fb };
-                            try
-                            {
-                                var place = await ws.ResolveAsync(city);
-                                if (place == null) { Log.Write($"weathertest: fallback={fb} {city}: not found"); continue; }
-                                var w = await ws.GetAsync(place);
-                                Log.Write($"weathertest: fallback={fb} {city} -> {place.Name} ({place.Lat:0.00},{place.Lon:0.00}) via {ws.Source}: {w.Temp:0.0}° feels {w.FeelsLike:0.0}°, {WeatherService.Describe(w.Code)}, min {w.Min:0} max {w.Max:0}, wind {w.WindSpeed:0.0}, hum {w.Humidity:0}, press {w.PressureMm:0}, sun {w.Sunrise:HH:mm}-{w.Sunset:HH:mm}, hours {w.Hours.Count} first {w.Hours.FirstOrDefault()?.Time:HH:mm} {w.Hours.FirstOrDefault()?.Temp:0}°");
-                            }
-                            catch (Exception e) { Log.Write($"weathertest: fallback={fb} {city}: {e.Message}"); }
-                            await Task.Delay(1100);   // OpenStreetMap: at most one request a second
-                        }
                     Application.Current.Shutdown();
                     return;
                 }
@@ -460,7 +465,7 @@ public partial class MainWindow : Window
                     ResetPillSize(); ExitEditMode(); await Task.Delay(800);
                     _settings.PillClock = "timedate"; _settings.PillRight = "battery"; OnTick(); UpdatePillRight();
                     await Task.Delay(900); Shot("3-pill-date-battery");
-                    _settings.PillClock = "time"; _settings.PillRight = "weather";
+                    _settings.PillClock = "time"; _settings.PillRight = "battery";
                     await DemoCommand("layoutpage"); await Task.Delay(1800); Shot("4-layout");
                     _settings.TabOrder = ["TabHome", "TabNotes", "TabMusic", "TabTimer", "TabClip", "TabSystem"]; _settings.HiddenTabs = ["TabChat", "TabCalendar", "TabWeather"];
                     ApplyTabLayout();
@@ -501,77 +506,6 @@ public partial class MainWindow : Window
                             double diff = 0; for (int i = 0; i < mag.Length; i += 4) diff += Math.Abs(mag[i] - copy[i]) + Math.Abs(mag[i + 1] - copy[i + 1]) + Math.Abs(mag[i + 2] - copy[i + 2]);
                             Log.Write($"magstress: same area {cw}x{ch}: mean difference {diff / (mag.Length / 4 * 3):0.0} of 255");
                         }
-                    }
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "fpsapps")   // test: which full-screen programs get the FPS pill, in both modes (nothing is saved)
-                {
-                    Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false;
-                    await Task.Delay(2500);
-                    // (process name, its full path): listed by name, by program path, by folder, and ones that are not listed
-                    var gameDir = System.IO.Path.Combine("D:" + System.IO.Path.DirectorySeparatorChar, "Games");
-                    (string Name, string Path)[] fronts =
-                    [
-                        ("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe"), ("msedge", ""), ("Firefox", ""), ("browser", ""), ("explorer", @"C:\Windows\explorer.exe"), ("DynamicIsland", ""),
-                        ("Cyberpunk2077", ""), ("game", System.IO.Path.Combine(gameDir, "Pirate", "game.exe")), ("launcher", System.IO.Path.Combine(gameDir, "Pirate", "launcher.exe")),
-                        ("Witcher3", System.IO.Path.Combine(gameDir, "Witcher", "bin", "Witcher3.exe")), ("Witcher3", System.IO.Path.Combine(gameDir, "WitcherOld", "Witcher3.exe")),
-                        ("eldenring", ""), ("", ""),
-                    ];
-                    _settings.GameStatsApps = ["Cyberpunk2077", System.IO.Path.Combine(gameDir, "Pirate", "game.exe"), System.IO.Path.Combine(gameDir, "Witcher")];
-                    _settings.GameStats = true; _settings.HideInFullscreen = false; _testFullscreen = true;
-                    var fgw = Native.GetForegroundWindow();
-                    Native.GetWindowThreadProcessId(fgw, out uint fgPid);
-                    Log.Write($"fpsapps: listed=[{string.Join(" | ", _settings.GameStatsApps)}]");
-                    foreach (var only in new[] { false, true })
-                    {
-                        _settings.GameStatsOnlyListed = only;
-                        foreach (var (n, path) in fronts)
-                        {
-                            // pretend the window in front belongs to a program with this name and path
-                            _gamePid = fgPid; _gamePidName = n; _gamePidPath = path;
-                            WatchFullscreen();
-                            Log.Write($"fpsapps: only listed={only}, front='{n}' '{path}' -> counts as game={FpsMeter.CountsAsGame(n, path, only, _settings.GameStatsApps)}, FPS pill={_gameMode}, island hidden={_fullscreenHidden}");
-                        }
-                    }
-                    _testFullscreen = false; _gamePid = 0; WatchFullscreen();
-                    Log.Write($"fpsapps: no full-screen program -> FPS pill={_gameMode}, island hidden={_fullscreenHidden}");
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "bugfix")   // test: the game pill with "FPS in games" chosen, the FPS session starting and stopping, the Discord island while the main one opens
-                {
-                    Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false;
-                    await Task.Delay(2500);
-                    foreach (var (stats, hide, full) in new[] { (true, false, true), (false, true, true), (false, false, true), (true, false, false) })
-                    {
-                        _settings.GameStats = stats; _settings.HideInFullscreen = hide; _testFullscreen = full;
-                        WatchFullscreen();
-                        Log.Write($"bugfix: FPS switch={stats}, hide switch={hide}, full-screen app={full} -> game pill={_gameMode}, hidden={_fullscreenHidden}, fps session running={_fps.Running}, denied={_fps.AccessDenied}");
-                        await Task.Delay(1200);
-                    }
-                    _testFullscreen = null; _settings.GameStats = false; WatchFullscreen();
-                    await Task.Delay(1500);
-
-                    // the Discord island: how many times does it appear / disappear while the main island opens and folds?
-                    _callProbeBusy = true;   // no real probing during the test
-                    _discordInCall = true; _settings.DiscordSidePill = true;
-                    await Task.Delay(1500);
-                    int flips = 0; bool was = _callShown;
-                    async Task Watch(int ms) { for (int i = 0; i < ms / 20; i++) { await Task.Delay(20); UpdateDiscordPill(); if (_callShown != was) { flips++; was = _callShown; if (flips <= 6) Log.Write($"bugfix:   flip -> {_callShown}: mode={_mode}, target w={_w.Target:0.0}, root={Root.ActualWidth:0.0}, pill={_callPill!.DesiredSize.Width:0.0}, scale={UiScale}"); } } }
-                    Log.Write($"bugfix: call island shown while folded={_callShown}");
-                    foreach (var tab in new[] { TabHome, TabSettings, TabSystem })
-                    {
-                        flips = 0;
-                        tab.IsChecked = true; _pinnedOpen = true; Expand();
-                        await Watch(1600);
-                        Log.Write($"bugfix: opening {tab.Name}: call island changed {flips} time(s), shown at the end={_callShown}");
-                        flips = 0;
-                        _pinnedOpen = false; SetMode(Mode.Compact);
-                        await Watch(1400);
-                        Log.Write($"bugfix: folding back: changed {flips} time(s), shown at the end={_callShown}");
                     }
                     Application.Current.Shutdown();
                     return;
@@ -699,7 +633,7 @@ public partial class MainWindow : Window
                 if (action == "yieldtest")   // test: the island steps aside for a flying cursor, comes back on a rest, stays away in a game; a place for each program (a stand-in cursor, never the real one; with --cover)
                 {
                     Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false; _settings.YieldToCursor = true; _settings.HideInFullscreen = false; _settings.GameStats = false; _settings.HideInApps.Clear();
+                    _settings.ExpandOnHover = false; _settings.YieldToCursor = true; _settings.HideInFullscreen = false; _settings.HideInApps.Clear();
                     await Task.Delay(3500);
                     _testWindowUnder = true;
                     var c = Island.PointToScreen(new Point(Island.ActualWidth / 2, Island.ActualHeight / 2));
@@ -782,31 +716,31 @@ public partial class MainWindow : Window
                     _testWindowUnder = false;
 
                     // put away at a program's place: the usual place stays the usual one; back at the place of whoever is in front
-                    _settings.PlacePerApp = true; _testFrontApps = true;
+                    _place.PlacePerApp = true; _testFrontApps = true;
                     double home0 = Left + Width / 2;
-                    _settings.CenterX = home0; _settings.Top = Top;
-                    _settings.AppPlaces["telegram"] = [home0 - 300, Top];
+                    _place.CenterX = home0; _place.Top = Top;
+                    _place.AppPlaces["telegram"] = [home0 - 300, Top];
                     OnFrontApp("telegram"); await Task.Delay(1500);
                     HideIsland(animate: true); await Task.Delay(1200);
-                    Log.Write($"yieldtest: hidden at a program's place: the usual place moved by {_settings.CenterX - home0:+0;-0;0} px -> {(Math.Abs(_settings.CenterX!.Value - home0) < 2 ? "ok" : "FAIL")}");
+                    Log.Write($"yieldtest: hidden at a program's place: the usual place moved by {_place.CenterX - home0:+0;-0;0} px -> {(Math.Abs(_place.CenterX!.Value - home0) < 2 ? "ok" : "FAIL")}");
                     OnFrontApp("chrome"); ShowIsland(); await Task.Delay(1800);
                     Log.Write($"yieldtest: shown with another program in front: centre {Left + Width / 2 - home0:+0;-0;0} px from usual -> {(Math.Abs(Left + Width / 2 - home0) < 3 ? "ok" : "FAIL")}");
-                    _settings.AppPlaces.Remove("telegram");
+                    _place.AppPlaces.Remove("telegram");
                     OnFrontApp(null); await Task.Delay(1500);
 
                     // a place for each program
-                    _settings.PlacePerApp = true; _testFrontApps = true;
+                    _place.PlacePerApp = true; _testFrontApps = true;
                     double usual = Left + Width / 2;
-                    _settings.AppPlaces["telegram"] = [usual - 300, Top];
+                    _place.AppPlaces["telegram"] = [usual - 300, Top];
                     OnFrontApp("telegram"); await Task.Delay(1500);
                     Log.Write($"yieldtest: Telegram in front: centre {Left + Width / 2 - usual:+0;-0} px from usual, owner={_placeOwner}");
                     OnFrontApp("chrome"); await Task.Delay(1500);
                     Log.Write($"yieldtest: Chrome in front (no place of its own): centre {Left + Width / 2 - usual:+0;-0} px, owner={_placeOwner ?? "usual"}");
                     OnFrontApp("telegram"); await Task.Delay(1500);
                     _px.Snap(Left); _px.Target = Left + 120; _posActive = true; StartRendering(); await Task.Delay(1500);   // as if dragged further while Telegram is in front
-                    Log.Write($"yieldtest: moved 120 px more with Telegram in front: its place now {_settings.AppPlaces["telegram"][0] - usual:+0;-0} px, the usual place {(_settings.CenterX ?? SystemParameters.PrimaryScreenWidth / 2) - usual:+0;-0} px");
+                    Log.Write($"yieldtest: moved 120 px more with Telegram in front: its place now {_place.AppPlaces["telegram"][0] - usual:+0;-0} px, the usual place {(_place.CenterX ?? SystemParameters.PrimaryScreenWidth / 2) - usual:+0;-0} px");
                     AlignIsland(); await Task.Delay(1500);
-                    Log.Write($"yieldtest: 'align' with Telegram in front: its place forgotten={!_settings.AppPlaces.ContainsKey("telegram")}, centre {Left + Width / 2 - usual:+0;-0} px");
+                    Log.Write($"yieldtest: 'align' with Telegram in front: its place forgotten={!_place.AppPlaces.ContainsKey("telegram")}, centre {Left + Width / 2 - usual:+0;-0} px");
                     Application.Current.Shutdown();
                     return;
                 }
@@ -1400,7 +1334,7 @@ public partial class MainWindow : Window
                     }
                     // which edge leads: sample both edges 60 ms into a move to the right
                     var s1 = TabStrip.TestState;
-                    TabWeather.IsChecked = true; await Task.Delay(60);
+                    TabChat.IsChecked = true; await Task.Delay(60);
                     var s2 = TabStrip.TestState;
                     Log.Write($"rubbertest: 60 ms into a move right: leading (right) edge went {s2.To - s1.To:0.0} px, trailing (left) edge {s2.From - s1.From:0.0} px");
                     await Task.Delay(1500);
@@ -1598,27 +1532,6 @@ public partial class MainWindow : Window
                     Application.Current.Shutdown();
                     return;
                 }
-                if (action == "chatbuddy")   // test: the Claude Code buddy on the chat window covers none of the voice controls (with --cover)
-                {
-                    Settings.ReadOnly = true;
-                    _settings.ExpandOnHover = false; _settings.Character = "clawd"; Character.Kind = "clawd";
-                    _pinnedOpen = true; Expand();
-                    await Task.Delay(600);
-                    TabChat.IsChecked = true;   // after opening: the smart island may have picked another tab on the way
-                    await Task.Delay(3000);
-                    SetVoiceStatus("Слушаю… очень длинный статус голосового диалога");
-                    await Task.Delay(500);
-                    Rect Box(FrameworkElement e) => e.IsVisible ? e.TransformToAncestor(Root).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight)) : Rect.Empty;
-                    var buddy = Box(ChatBuddy);
-                    foreach (var (name, el) in new (string, FrameworkElement)[] { ("voice name", VoiceNameButton), ("voice", VoiceAssistantButton), ("voice status", VoiceStatusText), ("chat size", ChatSizeButton) })
-                    {
-                        var b = Box(el);
-                        Log.Write($"chatbuddy: {name} {b.Left:0}..{b.Right:0} x {b.Top:0}..{b.Bottom:0}, buddy {buddy.Left:0}..{buddy.Right:0} x {buddy.Top:0}..{buddy.Bottom:0}: {(b.IsEmpty || buddy.IsEmpty ? "NOT SHOWN" : b.IntersectsWith(buddy) ? "COVERED" : "clear")}");
-                    }
-                    // no picture: the chat page shows the user's own signed-in chat, even in a demo run
-                    Application.Current.Shutdown();
-                    return;
-                }
                 if (action == "crashtest")   // test: an error in a timer (250 times) and in a forgotten task: the island lives on, the log stays short
                 {
                     Settings.ReadOnly = true;
@@ -1689,63 +1602,6 @@ public partial class MainWindow : Window
                     Application.Current.Shutdown();
                     return;
                 }
-                if (action == "voicemenu")   // test: the voice menu opens whole (5 voices, nothing cut)
-                {
-                    Settings.ReadOnly = true; _settings.ExpandOnHover = false;
-                    await Task.Delay(2500);
-                    TabChat.IsChecked = true; _pinnedOpen = true; Expand();
-                    await Task.Delay(1500);
-                    VoiceName_Click(this, new RoutedEventArgs());
-                    await Task.Delay(700);
-                    var menu = VoiceNameButton.ContextMenu ?? System.Windows.Media.VisualTreeHelper.GetParent(VoiceNameButton) as object as System.Windows.Controls.ContextMenu;
-                    foreach (var w in PresentationSource.CurrentSources.OfType<System.Windows.Interop.HwndSource>())
-                        if (w.RootVisual is FrameworkElement fe && fe.GetType().Name.Contains("Popup"))
-                        {
-                            var items = 0; double h = 0;
-                            void Walk(System.Windows.DependencyObject d) { for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++) { var c = System.Windows.Media.VisualTreeHelper.GetChild(d, i); if (c is System.Windows.Controls.MenuItem mi && mi.IsVisible) { items++; h += mi.ActualHeight; } Walk(c); } }
-                            Walk(fe);
-                            Log.Write($"voicemenu: pop-up {fe.ActualWidth:0}x{fe.ActualHeight:0}, visible items {items}, items height {h:0}");
-                        }
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "geminitest")   // test: a Gemini Live session with the key from GEMINI_API_KEY (this process only); never logs the key
-                {
-                    Settings.ReadOnly = true;
-                    var key = Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? "";
-                    string Clean(string t) => key.Length > 0 ? t.Replace(key, "<key>") : t;
-                    var live = new GeminiLiveVoice(key, "Kore");
-                    live.SetOutputVolume(0);   // silent: the test must not talk out loud
-                    live.StatusChanged += st => Log.Write("geminitest: status " + st);
-                    live.UserTranscribed += t => Log.Write("geminitest: heard " + t);
-                    live.Failed += ex => Log.Write("geminitest: failed " + ex.GetType().Name + ": " + Clean(ex.Message));
-                    try
-                    {
-                        var sw = System.Diagnostics.Stopwatch.StartNew();
-                        await live.StartAsync();
-                        Log.Write($"geminitest: setup complete in {sw.ElapsedMilliseconds} ms");
-                        await live.SendTextAsync("Скажи одно короткое предложение: проверка связи.");
-                        for (int i = 0; i < 30 && live.AudioBytesReceived == 0; i++) await Task.Delay(500);
-                        await Task.Delay(3000);
-                        Log.Write($"geminitest: audio received {live.AudioBytesReceived} bytes");
-                    }
-                    catch (Exception ex) { Log.Write("geminitest: start failed " + ex.GetType().Name + ": " + Clean(ex.Message) + (ex.InnerException != null ? " / " + Clean(ex.InnerException.Message) : "") + " -> shown: " + GeminiLiveVoice.Explain(ex, key)); }
-                    await live.StopAsync();
-                    Application.Current.Shutdown();
-                    return;
-                }
-                if (action == "keyfieldtest")   // test: a pasted key is kept at once and a settings refresh does not wipe it
-                {
-                    Settings.ReadOnly = true;
-                    await Task.Delay(2000);
-                    _settings.GeminiVoiceApiKey = "";
-                    GeminiVoiceApiKeyBox.Password = "  \"AIzaTESTTESTTESTTEST\"  ";
-                    bool saved = _settings.GeminiVoiceApiKey == "AIzaTESTTESTTESTTEST";
-                    RefreshSettingsPage();
-                    Log.Write($"keyfieldtest: kept at once={saved}, after refresh field kept={GeminiVoiceApiKeyBox.Password.Length > 0}, setting={_settings.GeminiVoiceApiKey.Length} chars");
-                    Application.Current.Shutdown();
-                    return;
-                }
                 if (action == "mediaprobe")   // diagnostics: how often and how late the player reports its position (read only)
                 {
                     var t0 = DateTime.Now;
@@ -1776,9 +1632,8 @@ public partial class MainWindow : Window
                     _wallpaper.Override = wall;
                     _wallpaper.BlurPx = _settings.GlassBlur;
                     _wallpaper.Rebuild();
-                    bool gridMode = mode.StartsWith("grid"), musicMode = mode is "music" or "viz" or "lyrics" or "eq", weatherMode = mode == "weather", clockMode = mode == "clock", photosMode = mode == "photos", budgetMode = mode == "budget", notesMode = mode == "notes", systemMode = mode == "system";
-                    if (musicMode || weatherMode || clockMode || photosMode || budgetMode || notesMode || systemMode) _forceGlass = Views.GlassKind.Image;
-                    if (weatherMode) { _weatherFrozen = true; _lastWeather = DemoWeather(DateTime.Now, DateTime.Now); }
+                    bool gridMode = mode.StartsWith("grid"), musicMode = mode is "music" or "viz" or "lyrics" or "eq", clockMode = mode == "clock", photosMode = mode == "photos", budgetMode = mode == "budget", notesMode = mode == "notes", systemMode = mode == "system";
+                    if (musicMode || clockMode || photosMode || budgetMode || notesMode || systemMode) _forceGlass = Views.GlassKind.Image;
                     if (gridMode) { Spec = GridLayout.Get(mode[4..]); _forceGlass = Views.GlassKind.Image; }
                     if (mode == "live") _forceGlass = Views.GlassKind.Live;
                     if (mode == "solid") _forceGlass = Views.GlassKind.Solid;
@@ -1804,7 +1659,7 @@ public partial class MainWindow : Window
                     _settings.WidgetPlaces["clock"] = [x0 + c0 * Step, hillY];
                     _settings.WidgetPlaces["todo"] = [x0 + (c0 + 1) * Step, hillY];
                     _settings.WidgetPlaces["weather"] = [x0 + c0 * Step, hillY + Step];
-                    var ids = new List<string> { "clock", "todo", "weather" };
+                    var ids = new List<string> { "clock", "todo", "month" };
                     if (gridMode)
                     {
                         // a home screen: two small, two medium, one large, on the grid of the variant
@@ -1818,12 +1673,12 @@ public partial class MainWindow : Window
                         _settings.WidgetPlaces["todo"] = [Cell(2, 2).X, Cell(2, 2).Y];
                         _settings.WidgetPlaces["month"] = [Cell(6, 0).X, Cell(6, 0).Y];
                         _settings.WidgetSizeOf["month"] = "L";
-                        ids = ["clock", "calendar", "weather", "todo", "month"];
+                        ids = ["clock", "calendar", "todo", "month"];
                     }
                     // music: the same widget in its three sizes is shown as three separate windows of one id at a time,
                     // so it is added, shot and rebuilt per size below
                     if (musicMode) ids = ["music"];
-                    if (weatherMode || clockMode || photosMode || budgetMode || notesMode || systemMode) ids = [];
+                    if (clockMode || photosMode || budgetMode || notesMode || systemMode) ids = [];
                     foreach (var id in ids) AddWidget(id, pop: false);
                     _widgetTimer.Start();
                     foreach (var w in _widgets.Values) w.Front = true;   // above the test backdrop
@@ -2187,12 +2042,9 @@ public partial class MainWindow : Window
                     if (budgetMode)
                     {
                         // a usual desktop: a clock, the weather (rain), photos, music (paused); made-up data only
-                        _weatherFrozen = true;
                         _photoDemoFolder = System.IO.Path.Combine(dir, "demo-photos");
                         _photoDemoDates = MakeDemoPhotos(_photoDemoFolder);
                         _settings.PhotoMode = "folder";
-                        var rainy = DemoWeather(DateTime.Now, DateTime.Now);
-                        _lastWeather = rainy with { Code = 61 };
                         _lastMedia = new MediaSnapshot("Ночной город", "Demo Artist", "Spotify", "Spotify.exe", null, false, TimeSpan.FromSeconds(84), DateTimeOffset.Now, TimeSpan.FromSeconds(213));
                         var g = Grids()[0].Grid;
                         int gc = Math.Max(0, g.Cols / 2 - 6);
@@ -2208,7 +2060,7 @@ public partial class MainWindow : Window
                         {
                             foreach (var w in shown) w.Close();
                             shown.Clear(); _widgets.Clear(); _widgetUpdaters.Clear();
-                            Put("clock", "S", 0, 0); Put("weather", "M", 2, 0); Put("photos", "S", 6, 0); Put("music", "M", 0, 2);
+                            Put("clock", "S", 0, 0); Put("calendar", "M", 2, 0); Put("photos", "S", 6, 0); Put("music", "M", 0, 2);
                             TickWidgets();
                         }
                         async Task<double> Measure(int ms)
@@ -2228,7 +2080,7 @@ public partial class MainWindow : Window
                         await Task.Delay(15000);   // the start's own work (wallpaper caches, first layout) is over
                         double none = await Measure(15000);
                         string memNone = Memory();
-                        _settings.ClockSweep = true; _settings.WeatherAtmosphere = true; _settings.PhotoKenBurns = true;
+                        _settings.ClockSweep = true; _settings.PhotoKenBurns = true;
                         Layout();
                         _widgetTimer.Start();
                         await Task.Delay(3000);
@@ -2236,12 +2088,10 @@ public partial class MainWindow : Window
                         double defaults = await Measure(15000);
                         string mem = Memory();
                         // snow, for the picture
-                        _lastWeather = rainy with { Code = 73, Temp = -2 };
                         TickWidgets();
                         await Task.Delay(1500);
                         await Shot(wallName + "-budget-snow");
-                        _lastWeather = rainy with { Code = 61 };
-                        _settings.ClockSweep = false; _settings.WeatherAtmosphere = false;
+                        _settings.ClockSweep = false;
                         Layout();
                         await Task.Delay(2000);
                         double calm = await Measure(15000);
@@ -2375,36 +2225,6 @@ public partial class MainWindow : Window
                         Application.Current.Shutdown();
                         return;
                     }
-                    if (weatherMode)
-                    {
-                        // S, M and L side by side, then the same an hour without network (marked with its time)
-                        var g = Grids()[0].Grid;
-                        int gc = Math.Max(0, g.Cols / 2 - 6);
-                        var shown = new List<Views.DesktopWidgetWindow>();
-                        foreach (var (letter, col) in new[] { ("S", 0), ("M", 2), ("L", 6) })
-                        {
-                            _settings.WidgetSizeOf["weather"] = letter;
-                            _settings.WidgetPlaces["weather"] = [g.X0 + (gc + col) * Step, g.Y0 + Step];
-                            ShowWidget("weather");
-                            var w = _widgets["weather"]; _widgets.Remove("weather"); _widgets["weather_" + letter] = w;
-                            _widgetUpdaters["weather_" + letter] = _widgetUpdaters["weather"]; _widgetUpdaters.Remove("weather");
-                            shown.Add(w); w.Front = true; UpdateWidgetGlass(w);
-                        }
-                        _widgetTimer.Start();
-                        TickWidgets();
-                        await Task.Delay(1500);
-                        await Shot(wallName + "-weather-sizes");
-                        Log.Write("weather test: advice = " + WeatherAdvice.Build(_lastWeather!, _lastWeather!.PlaceNow));
-                        _lastWeather = DemoWeather(DateTime.Now, DateTime.Now.AddHours(-3));
-                        TickWidgets();
-                        await Task.Delay(800);
-                        await Shot(wallName + "-weather-offline");
-                        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "finished.txt"), "ok");
-                        foreach (var w in shown) w.Close();
-                        backdrop.Close();
-                        Application.Current.Shutdown();
-                        return;
-                    }
                     if (gridMode)
                     {
                         await Shot(wallName + "-" + mode + "-layout");
@@ -2502,7 +2322,7 @@ public partial class MainWindow : Window
                     foreach (var (id, w) in _widgets) GlassShot(w, "w-" + id);
                     Log.Write("widgettest: shot all");
                     // opened widgets
-                    foreach (var id in new[] { "music", "weather", "month", "todo", "notes", "system", "timer", "worldclock", "stopwatch", "photos", "countdown", "launcher", "reminders", "clipboard", "water" })
+                    foreach (var id in new[] { "music", "clock", "month", "todo", "notes", "system", "timer", "worldclock", "stopwatch", "photos", "countdown", "launcher", "reminders", "clipboard", "water" })
                     {
                         if (!_widgets.TryGetValue(id, out var w)) continue;
                         ExpandWidget(id);
@@ -2539,7 +2359,7 @@ public partial class MainWindow : Window
                     await Task.Delay(800);
                     foreach (var id in new[] { "todo", "calendar", "clock" }) if (_widgets.TryGetValue(id, out var cw2)) { Live(cw2); cw2.ApplyTheme(WidgetThemeOf(id), GlassOf(id)); cw2.Card.Apply(WidgetThemeOf(id), Views.GlassKind.Live, GlassOf(id)); GlassShot(cw2, "custom-" + id); }
                     // the editor beside a widget
-                    ShowWidgetEditor("weather");
+                    ShowWidgetEditor("clock");
                     await Task.Delay(900);
                     if (_widgetEditor?.Content is FrameworkElement ed)
                     {
@@ -3026,22 +2846,12 @@ public partial class MainWindow : Window
                 if (action == "ocrtest") { await RunOcrTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "widgetshapes") { await RunWidgetShapesTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "musicwidgettest") { await RunMusicWidgetTestAsync(); return; }
-                if (action == "memprobe") { await RunMemProbeAsync(); return; }
-                if (action == "snowbench") { await RunSnowBenchAsync(); return; }
-                if (action == "comptest") { await RunCompositionTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
-                if (action == "backdroptest") { await RunBackdropTestAsync(); return; }
                 if (action == "motionfilm") { await RunMotionFilmAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "systemtest") { await RunSystemTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
-                if (action == "snowfalltest") { await RunSnowfallTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
-                if (action == "snowofftest") { await RunSnowOffTestAsync(); return; }
-                if (action == "snowheaptest") { await RunSnowHeapTestAsync(args[r + 2]); return; }
-                if (action == "snowmotiontest") { await RunSnowMotionTestAsync(); return; }
                 if (action == "tailortest") { await RunTailorTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "ateliertest") { await RunAtelierTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "budnitest") { await RunBudniTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
                 if (action == "headertest") { await RunHeaderTestAsync(args.ElementAtOrDefault(r + 2) ?? System.IO.Path.GetTempPath()); return; }
-                if (action == "newyearshot") { await RunNewYearShotsAsync(args[r + 2], args.ElementAtOrDefault(r + 3) ?? "all"); return; }
-                if (action == "hatsheet") { CaptureService.SavePng(Views.CharacterView.TestSheet(), args[r + 2]); Application.Current.Shutdown(); return; }
                 if (action == "edgetest") { await RunEdgeTestAsync(args.ElementAtOrDefault(r + 2) ?? ""); return; }
                 if (action == "glassbench")   // test (2.1): what the glass costs and how often its picture changes: glassbench liquid|plain [mag]
                 {
@@ -3077,10 +2887,6 @@ public partial class MainWindow : Window
                         var under = new System.Windows.Interop.WindowInteropHelper(frames).Handle;
                         await Phase("no game", 10);
                         Log.Write($"glassbench: above the window under it: {Native.IsAbove(_hwnd, under)}, the other way round: {Native.IsAbove(under, _hwnd)}");
-                        _demoGame = true; await Task.Delay(1500);
-                        await Phase("game in front", 10);
-                        _demoGame = false; await Task.Delay(1500);
-                        await Phase("game left", 6);
                         Application.Current.Shutdown();
                         return;
                     }
@@ -3311,15 +3117,6 @@ public partial class MainWindow : Window
                     Application.Current.Shutdown();
                     return;
                 }
-                if (action == "fps-test")   // test: can we read frame events, and how many frames does the island itself show
-                {
-                    var ok = _fps.Start();
-                    Kick(6);
-                    await Task.Delay(6000);
-                    var we = System.Diagnostics.Process.GetProcessesByName("wallpaper64").FirstOrDefault(); Log.Write($"fps-test: started={ok} denied={_fps.AccessDenied} own={_fps.FpsOf(Environment.ProcessId)} wallpaper={(we != null ? _fps.FpsOf(we.Id) : null)}");
-                    _fps.Stop();
-                    return;
-                }
                 if (action == "clean-test")   // test: clean desktop on for 4 s, then back
                 {
                     bool was = CleanDesktop.TaskbarAutoHide, icons = CleanDesktop.IconsVisible;
@@ -3369,7 +3166,6 @@ public partial class MainWindow : Window
 #endif
 
         await SafelyAsync("media", InitMediaAsync);
-        await SafelyAsync("weather", InitWeatherAsync);
     }
 
     private void OnSourceInitialized()
@@ -3386,14 +3182,16 @@ public partial class MainWindow : Window
         // the frosted glass photographs the screen behind the island: without this the island would
         // photograph itself (the glass turned opaque a second after opening). Also keeps it out of screenshots.
         ApplyCaptureExclusion();
+        if (IsSecond) return;   // shortcuts, the clipboard and the USB notices are the first island's
+        if (!UsbWatch.Register(_hwnd)) Log.Write("usb: the notifications could not be registered");
         Native.AddClipboardFormatListener(_hwnd);
         uint mods = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
-        foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R") })
+        foreach (var (id, vk, name) in new[] { (1, 0x49u, "I"), (2, 0x54u, "T"), (3, 0x53u, "S"), (4, 0x52u, "R"), (8, 0x50u, "P"), (9, 0x41u, "A") })
             if (!Native.RegisterHotKey(_hwnd, id, mods, vk))
                 Log.Write($"Ctrl+Alt+{name} is taken by another program");
         RegisterCommandHotkey();
         RegisterOpenHotkey();
-        if (!Native.RegisterHotKey(_hwnd, 8, mods | Native.MOD_SHIFT, 0x44))
+        if (!Native.RegisterHotKey(_hwnd, 10, mods | Native.MOD_SHIFT, 0x44))
             Log.Write("Ctrl+Alt+Shift+D (the debug panel) is taken by another program");
     }
 
@@ -3468,6 +3266,7 @@ public partial class MainWindow : Window
     {
         if (WindowMessage(msg, wParam, lParam)) { handled = true; return IntPtr.Zero; }
         if (msg == WidgetPause.WM_POWERBROADCAST && wParam.ToInt32() == WidgetPause.PBT_POWERSETTINGCHANGE) { OnPowerSetting(lParam); return IntPtr.Zero; }
+        if (msg == UsbWatch.WM_DEVICECHANGE) { UsbWatch.OnMessage(wParam, lParam); return IntPtr.Zero; }
         if (msg == Native.WM_CLIPBOARDUPDATE)
         {
             Dispatcher.BeginInvoke(OnClipboardChanged, DispatcherPriority.Background);
@@ -3491,9 +3290,11 @@ public partial class MainWindow : Window
                 case 2: ToggleTheme(); break;
                 case 3: _ = RunAction("region"); break;
                 case 4: _ = RunAction("record"); break;
+                case 8: TogglePauseRecording(); break;
+                case 9: _ = RunAction("recarea"); break;
                 case 5 or 6: ToggleCommandBar(); break;
                 case 7: ToggleOpenFromKeyboard(); break;
-                case 8: ToggleDebugPanel(); break;
+                case 10: ToggleDebugPanel(); break;
             }
             handled = true;
         }
@@ -3506,7 +3307,17 @@ public partial class MainWindow : Window
     {
         if (_shutDown) return;
         _shutDown = true;
-        for (int id = 1; id <= 8; id++) Native.UnregisterHotKey(_hwnd, id);
+        if (IsSecond)
+        {
+            // what exists once per PC (shortcuts, servers, tray, the focus mode…) stays with the first island
+            _sideToast?.Close();
+            ShutdownChat();
+            ShutdownMusicPlayer();
+            _settings.Save();
+            if (_recording.IsRecording) _recording.Stop();
+            return;
+        }
+        for (int id = 1; id <= 10; id++) Native.UnregisterHotKey(_hwnd, id);
         CloseDebugPanel();
         Native.RemoveClipboardFormatListener(_hwnd);
         _sideToast?.Close();
@@ -3516,8 +3327,6 @@ public partial class MainWindow : Window
         MagCapture.MarkClean();   // a normal exit: Windows did not take us down inside the magnifier
         StartupGuard.Done();
         FocusMode.End(); // never leave Windows notifications switched off
-        _fps.Dispose();
-        PhoneBattery.Stop();
         ShutdownControlCenter(); // taskbar and desktop icons come back
         if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         if (_recording.IsRecording) _recording.Stop();
@@ -3529,8 +3338,9 @@ public partial class MainWindow : Window
 
     private void PlaceWindow()
     {
-        double cx = _settings.CenterX ?? SystemParameters.PrimaryScreenWidth / 2;
-        double top = _settings.Top ?? 0;
+        var (cx, top) = DefaultPlace();
+        cx = _place.CenterX ?? cx;
+        top = _place.Top ?? top;
         MoveWindow(cx - Width / 2, top);
         ClampPosition();
         ApplyDock(animate: false);
@@ -3570,17 +3380,17 @@ public partial class MainWindow : Window
     private void AlignIsland()
     {
         if (_hidden) ShowIsland();
-        if (_settings.PlacePerApp && ForgetAppPlace()) return;
+        if (_place.PlacePerApp && ForgetAppPlace()) return;
         UpdateEdge();
         double cx = _edgeScreen.Left + _edgeScreen.Width / 2, cy = _edgeArea.Top + _edgeArea.Height / 2;
-        if (_settings.Attach is "left" or "right" or "taskbar" && _settings.AttachAt is { Length: 2 } at)
-            _settings.AttachAt = _settings.Attach == "taskbar" ? [BarSpot(new Point(cx, cy)), at[1]] : [at[0], cy];   // the middle of its edge (on the taskbar: its free part)
+        if (_place.Attach is "left" or "right" or "taskbar" && _place.AttachAt is { Length: 2 } at)
+            _place.AttachAt = _place.Attach == "taskbar" ? [BarSpot(new Point(cx, cy)), at[1]] : [at[0], cy];   // the middle of its edge (on the taskbar: its free part)
         else
         {
             var a = Anchor();
             bool primary = Forms.Screen.FromPoint(new System.Drawing.Point((int)(a.X * Dpi), (int)(a.Y * Dpi))).Primary;
-            _settings.CenterX = primary ? null : cx;
-            _settings.Top = primary ? null : _edgeScreen.Top;
+            _place.CenterX = primary ? null : cx;
+            _place.Top = primary ? null : _edgeScreen.Top;
         }
         _settings.Save();
         FollowEdge(animate: true);
@@ -3596,6 +3406,7 @@ public partial class MainWindow : Window
         double thick = Vertical ? Island.Width : Island.Height;
         if (thick > 0) _r.Snap(RestRadius(thick));
         _rendering = true;
+        Ambient.MoveStarted();
         _lastFrame = TimeSpan.Zero;
         CompositionTarget.Rendering += OnRendering;
     }
@@ -3645,6 +3456,7 @@ public partial class MainWindow : Window
         {
             CompositionTarget.Rendering -= OnRendering;
             _rendering = false;
+            Ambient.MoveEnded();
             UpdateShape(false);
             ShrinkWindowToPill();
             Dispatcher.InvokeAsync(CaptureFrost, System.Windows.Threading.DispatcherPriority.Background);
@@ -3938,9 +3750,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private RadioButton[] Tabs => [TabHome, TabMusic, TabWeather, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabSystem, TabWidgets, TabSettings];
+    private RadioButton[] Tabs => [TabHome, TabMusic, TabChat, TabTimer, TabClip, TabNotes, TabCalendar, TabSystem, TabWidgets, TabSettings];
 
-    private FrameworkElement[] AllPages => [HomePage, MusicPage, WeatherPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, SystemPage, WidgetsPage, SettingsPage];
+    private FrameworkElement[] AllPages => [HomePage, MusicPage, ChatPage, TimerPage, ClipPage, NotesPage, CalendarPage, SystemPage, WidgetsPage, SettingsPage];
 
     private FrameworkElement CurrentPage
     {
@@ -3993,7 +3805,6 @@ public partial class MainWindow : Window
     {
         var old = _mode;
         _mode = mode;
-        if (Garland.Kind.Length > 0 && mode != old) GarlandTick();   // the garland goes at once as the island opens (it stretched over it)
         if (mode == Mode.Expanded && old != Mode.Expanded) HomeMissed.Refresh(fold: true);
         if (Vertical && (mode == Mode.Compact) != (old == Mode.Compact)) UpdateGlassFill();   // on a side the folded pill shades across, the open island down
 
@@ -4041,7 +3852,6 @@ public partial class MainWindow : Window
         ClearUnread();
         SetMode(Mode.Expanded);
         OnPageShown();
-        NewYearOpened();
     }
 
     private void TryCollapse()
@@ -4365,7 +4175,7 @@ public partial class MainWindow : Window
         if (_yield.Reset()) StopYield(reopen: false);   // the gaze loop rests while hidden: the handle would stay see-through
         UpdateAuraVisibility();
         _posActive = false;
-        _settings.Hidden = true;
+        _place.Hidden = true;
         _settings.Save();
 
         void Finish()
@@ -4399,12 +4209,12 @@ public partial class MainWindow : Window
         if (!_hidden) return;
         _hidden = false;
         UpdateAuraVisibility();
-        _settings.Hidden = false;
+        _place.Hidden = false;
         _settings.Save();
 
         Handle.Visibility = Visibility.Collapsed;
-        if (_settings.PlacePerApp && _settings.Attach == "")   // another program may have come to the front meanwhile
-            _placeOwner = _frontApp != null && _settings.AppPlaces.ContainsKey(_frontApp) ? _frontApp : null;
+        if (_place.PlacePerApp && _place.Attach == "")   // another program may have come to the front meanwhile
+            _placeOwner = _frontApp != null && _place.AppPlaces.ContainsKey(_frontApp) ? _frontApp : null;
         ClampPosition();
         Island.Visibility = Visibility.Visible;
         _y.Snap(0);
@@ -4468,7 +4278,6 @@ public partial class MainWindow : Window
 
     // ================================================================ fullscreen & topmost
 
-    private bool _gameMode;
     private int _menusOpen;
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetTopWindow(IntPtr h);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);   // context menus of ours that are open right now
@@ -4481,24 +4290,12 @@ public partial class MainWindow : Window
         var fg = Native.GetForegroundWindow();
         if (fg != IntPtr.Zero && fg != _hwnd && !OwnsWindow(fg)) _lastExternalWindow = fg;
 
-        // a game or a full-screen program is in front. Either switch needs to know it: "hide in full screen",
-        // or "FPS and load in games" (the two exclude each other, so asking only when the first one is on
-        // meant the game pill never appeared for anyone who chose FPS)
+        // a game or a full-screen program is in front: "hide in full screen" hides the island, and a game also puts the effects to rest
         _fullscreenFront = _hwnd != IntPtr.Zero && (_testFullscreen ?? Native.IsFullscreenAppActive(_hwnd));   // also: the island steps aside for the cursor
-        bool fullscreenApp = (_settings.HideInFullscreen || _settings.GameStats) && _fullscreenFront;
-        // game mode: keep a tiny stats pill instead of hiding completely
-        bool game = _demoGame || (fullscreenApp && _settings.GameStats && IsGameWindow(fg));
-        // with the FPS switch on, a full-screen program that isn't a game (a browser video, a slideshow) gets "hide in full screen", which the FPS switch stands in for
-        bool fullscreen = fullscreenApp && (_settings.HideInFullscreen || (_settings.GameStats && !game));
-        if (game != _gameMode)
-        {
-            _gameMode = game;
-            OnGameModeChanged(game);
-            if (_mode == Mode.Compact) MorphTo(TargetSize(Mode.Compact));
-        }
+        bool fullscreen = _settings.HideInFullscreen && _fullscreenFront;
         // also hide in front of the programs chosen in Settings (exe names)
-        bool fs = (fullscreen && !game) || IsHiddenApp(fg) || _demoHide;
-        SetGameFront(game || _fullscreenFront && !Native.IsZoomed(fg) && IsGameWindow(fg, onlyListed: false));   // (a maximized window over a hidden taskbar is no game)
+        bool fs = fullscreen || IsHiddenApp(fg) || _demoHide;
+        SetGameFront(_fullscreenFront && !Native.IsZoomed(fg) && IsGameWindow(fg));   // (a maximized window over a hidden taskbar is no game)
         if (fs != _fullscreenHidden)
         {
             _fullscreenHidden = fs;
@@ -4529,15 +4326,18 @@ public partial class MainWindow : Window
     private void OnTick()
     {
         _tickCount++;
+        SyncChatGlass();
+        ExpireSecretClips();
         UiStep("tick");
         var now = _demoClock ?? DateTime.Now.ToString(ClockFormat, System.Globalization.CultureInfo.InvariantCulture);
         if (ExpandedTime.Text != now) ExpandedTime.Text = now;
         if (_recording.IsRecording)
         {
-            var t = DateTime.Now - _recording.StartedAt;
+            var t = _recording.Elapsed;
             ClearClockFx();
-            CompactTime.Text = $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
-            CompactTime.Foreground = (Brush)FindResource("Danger");
+            CompactTime.Text = (_recording.IsPaused ? "⏸ " : "") + $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
+            CompactTime.Foreground = (Brush)FindResource(_recording.IsPaused ? "Fg3" : "Danger");
+            RecDot.Opacity = _recording.IsPaused ? 0.35 : 1;
             _clockPainted = null;
         }
         else

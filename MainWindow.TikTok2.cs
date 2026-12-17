@@ -431,12 +431,12 @@ public partial class MainWindow
     private void MorningCardFor(CalendarService.Event meeting)
     {
         var culture = L.Culture;
-        var (title, text, first) = DayPlan.Morning(DateTime.Today.AddHours(8), _lastWeather, [meeting], culture);
+        var (title, text, first) = DayPlan.Morning(DateTime.Today.AddHours(8), [meeting], culture);
         var buttons = first == null ? null : new List<(string, Action)>
         {
             (first.Start.ToString(_settings.Clock12 ? "h:mm" : "HH:mm", culture) + " " + Shorten(first.Title, 16), () => { }),
         };
-        string glyph = _lastWeather is { } w ? WeatherService.Glyph(w.Code, w.IsDay) : "";
+        string glyph = "";
         ShowDayCard(glyph, Color.FromRgb(0xFF, 0x9F, 0x0A), title, text, null, 15000, buttons);
     }
 
