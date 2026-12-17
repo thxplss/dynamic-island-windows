@@ -73,7 +73,11 @@ public partial class MainWindow
             HomeNetChips.Children.Add(NetChip(snap.Tailscale, tip));
         }
         if (snap.ZeroTier != null) HomeNetChips.Children.Add(NetChip(snap.ZeroTier, null));
-        foreach (var h in snap.Hosts) HomeNetChips.Children.Add(NetChip(h, h.Address.Length > 0 ? h.Address : null));
+        foreach (var h in snap.Hosts)
+        {
+            var numbers = NetNumbers(h.Label);
+            HomeNetChips.Children.Add(NetChip(h, h.Address.Length > 0 ? (numbers == null ? h.Address : h.Address + "\n" + numbers) : numbers));
+        }
         HomeNet.Visibility = Visibility.Visible;
         if (_mode == Mode.Expanded) RefitIsland();
     }
@@ -96,10 +100,15 @@ public partial class MainWindow
         row.Children.Add(text);
         var chip = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 2, 6, 2), Child = row, ToolTip = tip };
         chip.SetResourceReference(Border.BackgroundProperty, "ChipBg");
-        if (item.Label == "Tailscale" && NetStatus.Latest?.Peers.Count > 0 || item.Address.Length > 0)
+        if (item.Label == "Tailscale" && NetStatus.Latest?.Peers.Count > 0 || item.Address.Length > 0 || NetHistory.Summary(item.Label, NetWindow) != null)
         {
             chip.Cursor = System.Windows.Input.Cursors.Hand;
-            chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; ShowNetMenu(chip, item); };
+            chip.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                try { ShowNetMenu(chip, item); }
+                catch (Exception ex) { Log.Write("net menu: " + item.Label + ": " + ex.GetType().Name + ": " + ex.Message); }
+            };
         }
         return chip;
     }
@@ -114,11 +123,13 @@ public partial class MainWindow
     private void ShowNetMenu(FrameworkElement chip, NetItem item)
     {
         var menu = new ContextMenu { PlacementTarget = chip, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        if (NetGraphItem(item.Label) is { } own) { menu.Items.Add(own); menu.Items.Add(new Separator()); }
         if (item.Label == "Tailscale" && NetLatest is { } snap)
         {
             foreach (var p in snap.Peers.OrderByDescending(p => p.Online).ThenBy(p => p.Name))
             {
                 var sub = new MenuItem { Header = (p.Online ? "● " : "○ ") + p.Name + (p.Os.Length > 0 ? "  ·  " + p.Os : "") };
+                if (NetGraphItem(p.Name) is { } g) { sub.Items.Add(g); sub.Items.Add(new Separator()); }   // a watched device has a graph
                 AddNetActions(sub.Items, p.Ip.Length > 0 ? p.Ip : p.Name, p.Os);
                 menu.Items.Add(sub);
             }
