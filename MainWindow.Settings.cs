@@ -229,6 +229,7 @@ public partial class MainWindow
         NetAlertsSwitch.IsChecked = _settings.NetAlerts;
         UsbAlertsSwitch.IsChecked = _settings.UsbAlerts;
         ClipProtectSwitch.IsChecked = _settings.ClipProtect;
+        RefreshSyncUi();
         HomeAppsChip.IsChecked = _settings.HomeApps;
         HoverSwitch.IsChecked = _settings.ExpandOnHover;
         WhileAwaySwitch.IsChecked = _settings.WhileAwaySummary;
