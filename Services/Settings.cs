@@ -89,6 +89,8 @@ public sealed class Settings
     /// <summary>Hosts to watch, one per line: "name=host" or "host" (a Tailscale peer by name or address, or anything to ping).</summary>
     public List<string> NetHosts { get; set; } = [];
     public bool NetAlerts { get; set; } = true;
+    /// <summary>Ping the router (the default gateway) and show it on the network tile.</summary>
+    public bool NetRouter { get; set; } = true;
     /// <summary>The list of Claude Code / Codex sessions on Home (working, waiting for you, done).</summary>
     public bool HomeClaude { get; set; } = true;
     /// <summary>Claude Code's work as its own little island beside the main one (like a Discord call).</summary>
@@ -98,6 +100,8 @@ public sealed class Settings
     /// <summary>The git repositories on Home: one folder per line.</summary>
     public bool HomeGit { get; set; } = true;
     public List<string> GitRepos { get; set; } = [];
+    /// <summary>On the Git tile: the newest GitHub Actions run and the open pull request of each branch, and a notice when a run ends.</summary>
+    public bool GitHubChecks { get; set; } = true;
     /// <summary>A notice when a USB device is plugged in or taken out, with the program that goes with it.</summary>
     public bool UsbAlerts { get; set; } = true;
     /// <summary>Copied keys, tokens and passwords are hidden in the clipboard history, forgotten after a few minutes, and do not open the island on the clipboard.</summary>
@@ -150,6 +154,10 @@ public sealed class Settings
     public string PillClock { get; set; } = "time";
     /// <summary>The right side of the idle pill: "status" (Tailscale and Claude sessions), "battery" or "none".</summary>
     public string PillRight { get; set; } = "status";
+    /// <summary>The wireless mouse's battery in the pill's status: "always", "low" (15 % and less) or "off"; a notice at 15 % either way unless "off".</summary>
+    public string PillMouse { get; set; } = "always";
+    /// <summary>Claude's plan limits in the pill: "always", "high" (from 70 %), "off".</summary>
+    public string PillClaudeLimit { get; set; } = "high";
     /// <summary>The user's order of the page tabs (names), and the ones switched off.</summary>
     public List<string> TabOrder { get; set; } = [];
     public List<string> HiddenTabs { get; set; } = [];

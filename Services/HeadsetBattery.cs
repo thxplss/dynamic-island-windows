@@ -200,7 +200,7 @@ public static class HeadsetBattery
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr template);
 
-    private static IEnumerable<string> HidPaths(ushort vid)
+    internal static IEnumerable<string> HidPaths(ushort vid)
     {
         HidD_GetHidGuid(out var guid);
         var set = SetupDiGetClassDevs(ref guid, null, IntPtr.Zero, 0x10 | 0x02); // PRESENT | DEVICEINTERFACE
@@ -228,7 +228,7 @@ public static class HeadsetBattery
         return list;
     }
 
-    private static SafeFileHandle? Open(string path, out HIDP_CAPS caps)
+    internal static SafeFileHandle? Open(string path, out HIDP_CAPS caps)
     {
         caps = default;
         const uint GENERIC_RW = 0xC0000000, SHARE_RW = 0x3, OPEN_EXISTING = 3, OVERLAPPED = 0x40000000;

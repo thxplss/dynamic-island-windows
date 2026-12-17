@@ -6,7 +6,7 @@ using DynamicIsland.Services;
 
 namespace DynamicIsland;
 
-/// <summary>Home: the network tile (Tailscale, ZeroTier, watched hosts) and the notice when one is lost or back.</summary>
+/// <summary>Home: the network tile (Tailscale, ZeroTier and its networks, the router, watched hosts) and the notice when one is lost or back.</summary>
 public partial class MainWindow
 {
     private static readonly Brush NetGreen = Frozen(Color.FromRgb(0x30, 0xD1, 0x58));
@@ -28,7 +28,8 @@ public partial class MainWindow
     {
         if (_settings.HomeNet)
         {
-            if (!IsSecond || NetStatus.Latest != null) NetStatus.Start(() => _settings.NetHosts);
+            NetStatus.RouterLabel = L.T("Роутер");
+            if (!IsSecond || NetStatus.Latest != null) NetStatus.Start(() => _settings.NetHosts, () => _settings.NetRouter);
             if (NetStatus.Latest is { } s) RenderNet(s);
         }
         else
@@ -43,6 +44,13 @@ public partial class MainWindow
         var lines = NetHostsBox.Text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         if (lines.SequenceEqual(_settings.NetHosts)) return;
         _settings.NetHosts = lines;
+        _settings.Save();
+        if (_settings.HomeNet) NetStatus.Poke();
+    }
+
+    private void NetRouter_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.NetRouter = NetRouterSwitch.IsChecked == true;
         _settings.Save();
         if (_settings.HomeNet) NetStatus.Poke();
     }
@@ -72,7 +80,13 @@ public partial class MainWindow
             var tip = snap.Peers.Count == 0 ? null : string.Join("\n", snap.Peers.OrderByDescending(p => p.Online).ThenBy(p => p.Name).Select(p => (p.Online ? "● " : "○ ") + p.Name));
             HomeNetChips.Children.Add(NetChip(snap.Tailscale, tip));
         }
-        if (snap.ZeroTier != null) HomeNetChips.Children.Add(NetChip(snap.ZeroTier, null));
+        if (snap.Router != null) HomeNetChips.Children.Add(NetChip(snap.Router, snap.Router.Address));
+        if (snap.ZeroTier != null)
+        {
+            var tip = snap.ZeroTierNets.Count == 0 ? null : string.Join("\n", snap.ZeroTierNets.Select(n =>
+                (n.Up == true ? "● " : "○ ") + n.Label + (n.Address.Length > 0 ? "  " + n.Address : "") + (n.Detail.Length > 0 ? "  · " + n.Detail : "")));
+            HomeNetChips.Children.Add(NetChip(snap.ZeroTier, tip));
+        }
         foreach (var h in snap.Hosts)
         {
             var numbers = NetNumbers(h.Label);
@@ -100,7 +114,8 @@ public partial class MainWindow
         row.Children.Add(text);
         var chip = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 5, 10, 5), Margin = new Thickness(0, 2, 6, 2), Child = row, ToolTip = tip };
         chip.SetResourceReference(Border.BackgroundProperty, "ChipBg");
-        if (item.Label == "Tailscale" && NetStatus.Latest?.Peers.Count > 0 || item.Address.Length > 0 || NetHistory.Summary(item.Label, NetWindow) != null)
+        if (item.Label == "Tailscale" && NetStatus.Latest?.Peers.Count > 0 || item.Label == "ZeroTier" && NetStatus.Latest?.ZeroTierNets.Any(n => n.Address.Length > 0) == true
+            || item.Address.Length > 0 || NetHistory.Summary(item.Label, NetWindow) != null)
         {
             chip.Cursor = System.Windows.Input.Cursors.Hand;
             chip.MouseLeftButtonUp += (_, e) =>
@@ -134,6 +149,16 @@ public partial class MainWindow
                 menu.Items.Add(sub);
             }
         }
+        else if (item.Label == "ZeroTier" && NetLatest is { } zs)
+        {
+            foreach (var n in zs.ZeroTierNets.Where(n => n.Address.Length > 0))
+            {
+                var mi = new MenuItem { Header = L.F("Копировать мой адрес в {0}", n.Label) + "  ·  " + n.Address };
+                var addr = n.Address;
+                mi.Click += (_, _) => { try { Clipboard.SetText(addr); ShowToast("\uE8C8", L.T("Скопировано"), addr); } catch { } };
+                menu.Items.Add(mi);
+            }
+        }
         else AddNetActions(menu.Items, item.Address, item.Os);
         if (menu.Items.Count == 0) return;
         menu.IsOpen = true;
@@ -143,7 +168,7 @@ public partial class MainWindow
     {
         if (!SafeHost(host)) return;
         bool windows = os.Equals("windows", StringComparison.OrdinalIgnoreCase);
-        bool unix = os is "linux" or "macOS" or "freebsd" or "openbsd" or "android" or "iOS";
+        bool unix = os is "linux" or "macOS" or "freebsd" or "openbsd" or "android" or "iOS" or "router";
         void Add(string header, Action run)
         {
             var mi = new MenuItem { Header = header };

@@ -1093,6 +1093,10 @@
                                Text="Папка репозитория в каждой строке. На главной видно ветку, сколько коммитов не отправлено (↑), не взято (↓) и сколько файлов не закоммичено."/>
                     <TextBox x:Name="GitReposBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="60"
                              VerticalScrollBarVisibility="Auto" LostFocus="GitReposBox_LostFocus"/>
+                    <CheckBox x:Name="GitHubChecksSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="GitHubChecks_Click"
+                              Content="Сборки и PR с GitHub, уведомление, когда сборка закончилась"/>
+                    <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Для частых проверок и закрытых репозиториев нужен вход в GitHub CLI (gh auth login) или переменная GH_TOKEN. Без них — раз в 10 минут и только открытые репозитории."/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
@@ -1102,6 +1106,7 @@
                                Text="По одному в строке: «имя=адрес» или просто адрес. Устройство из Tailscale (по имени или адресу) проверяется по его статусу в Tailscale, остальное — пингом. Tailscale и ZeroTier показываются сами."/>
                     <TextBox x:Name="NetHostsBox" Style="{StaticResource SoftBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="70"
                              VerticalScrollBarVisibility="Auto" LostFocus="NetHostsBox_LostFocus"/>
+                    <CheckBox x:Name="NetRouterSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="NetRouter_Click" Content="Показывать роутер (основной шлюз) и его пинг"/>
                     <CheckBox x:Name="NetAlertsSwitch" Style="{StaticResource Switch}" Margin="0,8,0,0" Click="NetAlerts_Click" Content="Сообщать, когда связь пропала или вернулась"/>
                   </StackPanel>
                 </Border>
@@ -1109,6 +1114,10 @@
                   <StackPanel>
                     <TextBlock Style="{StaticResource Caption}" Text="USB-УСТРОЙСТВА" Margin="0,0,0,10"/>
                     <CheckBox x:Name="UsbAlertsSwitch" Style="{StaticResource Switch}" Click="UsbAlerts_Click" Content="Сообщать о подключении и отключении USB-устройств"/>
+                    <DockPanel Margin="0,10,0,0" LastChildFill="True">
+                      <Button DockPanel.Dock="Right" Style="{StaticResource GhostPill}" Content="Лог COM-порта" Click="SerialLog_Click"/>
+                      <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" Text="Что пишет плата в порт. Если для платы нет своей программы, лог открывается и по нажатию на уведомление."/>
+                    </DockPanel>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
@@ -1327,6 +1336,11 @@
                       <Border/>
                     </DockPanel>
                     <TextBlock x:Name="ClaudeHooksStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <DockPanel Margin="0,12,0,0">
+                      <Button x:Name="ClaudeLimitsButton" Style="{StaticResource Pill}" DockPanel.Dock="Right" Content="Подключить" Click="ClaudeLimits_Click"/>
+                      <TextBlock Text="Лимиты плана" FontSize="13" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock x:Name="ClaudeLimitsStatus" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Tile}" Margin="0,0,0,10">

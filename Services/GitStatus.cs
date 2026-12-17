@@ -4,7 +4,8 @@ using System.IO;
 namespace DynamicIsland.Services;
 
 /// <summary>Where a repository stands: its branch, what is not sent yet (ahead) or not taken yet (behind), what is not committed.</summary>
-public sealed record RepoInfo(string Name, string Path, string Branch, int Ahead, int Behind, int Dirty, bool Ok);
+/// <remarks><see cref="Remote"/> is the origin's address and <see cref="Head"/> the commit the branch is on (for the GitHub checks).</remarks>
+public sealed record RepoInfo(string Name, string Path, string Branch, int Ahead, int Behind, int Dirty, bool Ok, string Remote = "", string Head = "");
 
 /// <summary>
 /// The git repositories the owner listed, looked at every 30 seconds with plain `git status` (nothing is fetched, so
@@ -75,7 +76,7 @@ public static class GitStatus
             var output = p.StandardOutput.ReadToEndAsync();
             if (!p.WaitForExit(5000)) { try { p.Kill(); } catch { } return new RepoInfo(name, path, "", 0, 0, 0, false); }
             if (p.ExitCode != 0) return new RepoInfo(name, path, "", 0, 0, 0, false);
-            return Parse(name, path, output.GetAwaiter().GetResult());
+            return Parse(name, path, output.GetAwaiter().GetResult()) with { Remote = Remote(path) };
         }
         catch (Exception ex)
         {
@@ -87,11 +88,12 @@ public static class GitStatus
     /// <summary>`git status --porcelain=2 --branch`: "# branch.head x", "# branch.ab +1 -2", then a line for every changed file.</summary>
     internal static RepoInfo Parse(string name, string path, string text)
     {
-        string branch = ""; int ahead = 0, behind = 0, dirty = 0;
+        string branch = "", head = ""; int ahead = 0, behind = 0, dirty = 0;
         foreach (var raw in text.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
             if (line.StartsWith("# branch.head ")) branch = line["# branch.head ".Length..];
+            else if (line.StartsWith("# branch.oid ")) head = line["# branch.oid ".Length..];
             else if (line.StartsWith("# branch.ab "))
             {
                 foreach (var part in line["# branch.ab ".Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -102,6 +104,34 @@ public static class GitStatus
             }
             else if (line.Length > 0 && !line.StartsWith('#')) dirty++;
         }
-        return new RepoInfo(name, path, branch, ahead, behind, dirty, true);
+        return new RepoInfo(name, path, branch, ahead, behind, dirty, true, "", head == "(initial)" ? "" : head);
+    }
+
+    private static readonly Dictionary<string, (string Url, DateTime At)> Remotes = [];
+
+    /// <summary>The origin's address, read again every 10 minutes ("" when there is none).</summary>
+    private static string Remote(string path)
+    {
+        lock (Remotes)
+            if (Remotes.TryGetValue(path, out var hit) && DateTime.Now - hit.At < TimeSpan.FromMinutes(10)) return hit.Url;
+        string url = "";
+        try
+        {
+            var psi = new ProcessStartInfo("git")
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+            };
+            foreach (var a in new[] { "-C", path, "config", "--get", "remote.origin.url" }) psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi);
+            if (p != null)
+            {
+                var output = p.StandardOutput.ReadToEndAsync();
+                if (p.WaitForExit(5000)) url = p.ExitCode == 0 ? output.GetAwaiter().GetResult().Trim() : "";
+                else try { p.Kill(); } catch { }
+            }
+        }
+        catch { }
+        lock (Remotes) Remotes[path] = (url, DateTime.Now);
+        return url;
     }
 }

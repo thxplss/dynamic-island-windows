@@ -550,6 +550,9 @@ public partial class MainWindow
             {
                 var list = await HeadsetBattery.ReadFromGHubAsync();
                 if (list.Count == 0 && HeadsetBattery.Read() is { } r) list.Add(r);
+                // a HATOR mouse, as the pill sees it (its dongle is asked once a minute already)
+                if (MouseBattery.Latest is { Device: "HATOR", Percent: >= 0 } m)
+                    list.Add(new HeadsetBattery.Reading(m.Asleep ? L.T("Мышь HATOR (спит)") : L.T("Мышь HATOR"), m.Percent, m.Charging, "Sarepo"));
                 return list;
             });
             // never leave "Проверяю…" hanging

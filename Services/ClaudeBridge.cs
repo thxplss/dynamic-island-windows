@@ -145,6 +145,8 @@ public sealed class ClaudeBridge
             var project = Path.GetFileName(folder.TrimEnd('\\', '/'));
             var agent = ctx.Request.QueryString["src"] switch { "codex" => "Codex", "antigravity" => "Antigravity", _ => "Claude Code" };
 
+            // the status line (DynamicIsland.exe --statusline): only the plan's limits are read from it
+            if (ctx.Request.Url?.AbsolutePath == "/usage") { ClaudeUsage.Apply(json); goto answer; }
             // "Check" in Settings ran the installed hook: it got here, nothing to show
             if (json["atoll_check"] is JsonValue check && check.TryGetValue<string>(out var nonce)) { CheckArrived?.Invoke(nonce); goto answer; }
             EventArrived?.Invoke(agent);
