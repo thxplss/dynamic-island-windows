@@ -1606,5 +1606,14 @@
   "Код скопирован": "Code kopiert",
   "Вставьте его на втором ПК": "Füge ihn auf dem anderen PC ein",
   "Синхронизируется…": "Synchronisiert…",
-  "Забыть пару? Код удалится, данные на обоих ПК останутся как есть.": "Paarung vergessen? Der Code wird gelöscht, die Daten auf beiden PCs bleiben, wie sie sind."
+  "Забыть пару? Код удалится, данные на обоих ПК останутся как есть.": "Paarung vergessen? Der Code wird gelöscht, die Daten auf beiden PCs bleiben, wie sie sind.",
+  "за час: потери {0:0}%": "letzte Stunde: Verlust {0:0}%",
+  "за час: {0} · среднее {1} · потери {2:0}%": "letzte Stunde: {0} · Durchschnitt {1} · Verlust {2:0}%",
+  "на связи": "erreichbar",
+  "нет связи": "keine Verbindung",
+  "последний час": "letzte Stunde",
+  "Сбои": "Ausfälle",
+  "{0} · пропала на {1}": "{0} · {1} lang weg",
+  "{0} · связи ещё нет": "{0} · noch keine Verbindung",
+  "последние {0}": "letzte {0}"
 }

@@ -125,6 +125,7 @@ public static class NetStatus
         foreach (var pe in peers) { KnownPeers.Add(pe.Name); if (pe.Ip.Length > 0) KnownPeers.Add(pe.Ip); }
         var hosts = new List<NetItem>();
         var pings = new List<(string Label, string Host)>();
+        var watchedPeers = new List<(string Label, NetPeerInfo Peer)>();
         foreach (var raw in _hosts())
         {
             var line = raw.Trim();
@@ -133,9 +134,8 @@ public static class NetStatus
             int eq = line.IndexOf('=');
             if (eq > 0) { label = line[..eq].Trim(); host = line[(eq + 1)..].Trim(); }
             if (host.Length == 0) continue;
-            var peer = peers.FirstOrDefault(p => p.Name.Equals(host, StringComparison.OrdinalIgnoreCase) || p.Ip == host
-                || p.Dns.StartsWith(host + ".", StringComparison.OrdinalIgnoreCase));
-            if (peer != null) { hosts.Add(Judge(label, peer.Online, "Tailscale", alerts, peer.Ip, peer.Os)); continue; }
+            var peer = PickPeer(peers, host);
+            if (peer != null) { hosts.Add(Judge(label, peer.Online, "Tailscale", alerts, peer.Ip, peer.Os)); watchedPeers.Add((label, peer)); continue; }
             // Tailscale said nothing this time, and this is one of its devices: not known now, not "down", and never pinged by name
             if (!tsAnswered && KnownPeers.Contains(host)) { hosts.Add(new NetItem(label, null, "Tailscale ?", host)); continue; }
             pings.Add((label, host));
@@ -148,7 +148,18 @@ public static class NetStatus
         }
         var results = await Task.WhenAll(pings.Select(async p => (p.Label, p.Host, Result: await PingAsync(p.Host, ct))));
         foreach (var (label, address, (ok, ms)) in results)
+        {
             hosts.Add(Judge(label, ok, ok ? $"{ms} ms" : "ping", alerts, address));
+            NetHistory.Record(label, ok, ok ? (int)ms : NetHistory.NoMs);
+        }
+
+        // Tailscale tells whether a device is there, not how fast: a device that is there is pinged for the time (blocked pings leave it "up", without a time)
+        var rtts = await Task.WhenAll(watchedPeers.Select(async w =>
+            (w.Label, w.Peer.Online, Rtt: w.Peer.Online && w.Peer.Ip.Length > 0 ? await PingAsync(w.Peer.Ip, ct) : (Ok: false, Ms: 0L))));
+        foreach (var (label, online, rtt) in rtts)
+            NetHistory.Record(label, online, rtt.Ok ? (int)rtt.Ms : NetHistory.NoMs);
+        if (ts != null) NetHistory.Record("Tailscale", ts.Up == true);
+        if (zt != null) NetHistory.Record("ZeroTier", zt.Up == true);
 
         _seeding = false;
         return new NetSnapshot
@@ -157,6 +168,13 @@ public static class NetStatus
             Peers = peers,
         };
     }
+
+    /// <summary>The device a watched name means. Two devices can share a host name (the second is then "name-1" in DNS only), and the one that is
+    /// there is the one meant: the offline twin must not make a device that is on look lost.</summary>
+    internal static NetPeerInfo? PickPeer(IEnumerable<NetPeerInfo> peers, string host) =>
+        peers.Where(p => p.Name.Equals(host, StringComparison.OrdinalIgnoreCase) || p.Ip == host
+                         || p.Dns.StartsWith(host + ".", StringComparison.OrdinalIgnoreCase))
+             .OrderByDescending(p => p.Online).FirstOrDefault();
 
     private static void Transition(ref bool? was, bool? now, string name, List<NetAlert> alerts)
     {
