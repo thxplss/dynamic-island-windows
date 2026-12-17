@@ -104,6 +104,8 @@ public sealed class Settings
     public bool GitHubChecks { get; set; } = true;
     /// <summary>A notice when a USB device is plugged in or taken out, with the program that goes with it.</summary>
     public bool UsbAlerts { get; set; } = true;
+    /// <summary>Copied keys, tokens and passwords are hidden in the clipboard history, forgotten after a few minutes, and do not open the island on the clipboard.</summary>
+    public bool ClipProtect { get; set; } = true;
 
     /// <summary>One island on each monitor (the second one is a real window of its own, see <see cref="WindowPlace"/>).</summary>
     public bool DualMonitor { get; set; }

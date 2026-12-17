@@ -17,7 +17,21 @@ namespace DynamicIsland;
 public partial class MainWindow
 {
     /// <summary>The island's glass: on in settings and not turned off for everything in Windows (Transparency effects).</summary>
-    private bool IslandGlass => _settings.Glass && !Services.Motion.NoTransparency;
+    private bool IslandGlass => _settings.Glass && !Services.Motion.NoTransparency && !_chatGlassOff;
+
+    /// <summary>
+    /// On the Chat page the glass is off. The chat is a web view drawn by the browser into the island's window; over the frosted
+    /// picture it stayed blank (a grey empty frame, the page loaded behind it), and with the glass off it draws at once.
+    /// </summary>
+    private bool _chatGlassOff;
+
+    private void SyncChatGlass()
+    {
+        bool chat = _mode != Mode.Compact && TabChat.IsChecked == true;
+        if (chat == _chatGlassOff) return;
+        _chatGlassOff = chat;
+        ApplyGlass();
+    }
 
     private const double FrostMargin = 28;      // a little of the screen around the island, for the blur to pull in
 
