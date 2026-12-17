@@ -1561,5 +1561,8 @@
  "Музыка, таймер, буфер обмена и заметки работают сразу — их включать не нужно.": "Music, the timer, the clipboard and notes work right away: there is nothing to turn on.",
  "Время, месяц, дела и музыка": "Time, the month, to-dos and music",
  "Статус": "Status",
-  "Запись не завершилась за 12 секунд, файл может быть повреждён": "The recording did not finish within 12 seconds, the file may be damaged"
+  "Запись не завершилась за 12 секунд, файл может быть повреждён": "The recording did not finish within 12 seconds, the file may be damaged",
+  "БУФЕР ОБМЕНА": "CLIPBOARD",
+  "Прятать ключи и пароли в истории и забывать их через 3 минуты": "Hide keys and passwords in the history and forget them after 3 minutes",
+  "секрет · ": "secret · "
 }

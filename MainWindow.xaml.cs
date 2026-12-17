@@ -4327,6 +4327,7 @@ public partial class MainWindow : Window
     {
         _tickCount++;
         SyncChatGlass();
+        ExpireSecretClips();
         UiStep("tick");
         var now = _demoClock ?? DateTime.Now.ToString(ClockFormat, System.Globalization.CultureInfo.InvariantCulture);
         if (ExpandedTime.Text != now) ExpandedTime.Text = now;

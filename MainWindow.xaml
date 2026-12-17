@@ -1111,6 +1111,12 @@
                     <CheckBox x:Name="UsbAlertsSwitch" Style="{StaticResource Switch}" Click="UsbAlerts_Click" Content="Сообщать о подключении и отключении USB-устройств"/>
                   </StackPanel>
                 </Border>
+                <Border Style="{StaticResource Tile}" Margin="0,0,0,10">
+                  <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="БУФЕР ОБМЕНА" Margin="0,0,0,10"/>
+                    <CheckBox x:Name="ClipProtectSwitch" Style="{StaticResource Switch}" Click="ClipProtect_Click" Content="Прятать ключи и пароли в истории и забывать их через 3 минуты"/>
+                  </StackPanel>
+                </Border>
                 <StackPanel x:Name="IslandHost"/>
                   </StackPanel>
                   <StackPanel Tag="Поведение|&#xE713;" Visibility="Collapsed">

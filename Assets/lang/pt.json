@@ -1514,5 +1514,8 @@
  "Музыка, таймер, буфер обмена и заметки работают сразу — их включать не нужно.": "A música, o temporizador, a área de transferência e as notas funcionam logo: não é preciso ativar nada.",
  "Время, месяц, дела и музыка": "A hora, o mês, as tarefas e a música",
  "Статус": "Estado",
-  "Запись не завершилась за 12 секунд, файл может быть повреждён": "A gravação não terminou em 12 segundos, o arquivo pode estar danificado"
+  "Запись не завершилась за 12 секунд, файл может быть повреждён": "A gravação não terminou em 12 segundos, o arquivo pode estar danificado",
+  "БУФЕР ОБМЕНА": "ÁREA DE TRANSFERÊNCIA",
+  "Прятать ключи и пароли в истории и забывать их через 3 минуты": "Ocultar chaves e senhas no histórico e esquecê-las após 3 minutos",
+  "секрет · ": "segredo · "
 }

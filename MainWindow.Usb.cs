@@ -26,6 +26,17 @@ public partial class MainWindow
         ShowToast("\uE88E", e.Name, text, open, e.Arrived ? NetGreen : NetGrey, ms: open != null ? 8000 : 4000, keep: e.Arrived);
     }
 
+    private void ClipProtect_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.ClipProtect = ClipProtectSwitch.IsChecked == true;
+        _settings.Save();
+        if (!_settings.ClipProtect) return;
+        // what is in the history already is looked at again
+        for (int i = 0; i < _clips.Count; i++)
+            if (_clips[i].Text != null && !_clips[i].Secret && SecretText.LooksSecret(_clips[i].Text)) _clips[i] = _clips[i] with { Secret = true };
+        if (_mode == Mode.Expanded && TabClip.IsChecked == true && ClipSegHistory.IsChecked == true) RenderClipboard();
+    }
+
     private void UsbAlerts_Click(object sender, RoutedEventArgs e)
     {
         _settings.UsbAlerts = UsbAlertsSwitch.IsChecked == true;

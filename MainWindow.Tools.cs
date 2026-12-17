@@ -133,7 +133,7 @@ public partial class MainWindow
     /// One copied thing. A picture is kept as a small preview (Image) and its PNG (Png): a screenshot held as it came
     /// from the clipboard weighs 8 MB (33 MB at 4K) of memory, thirty of them hundreds; its PNG is a fraction of that.
     /// </summary>
-    private sealed record ClipItem(string? Text, BitmapSource? Image, string[]? Files, DateTime At, byte[]? Png = null)
+    private sealed record ClipItem(string? Text, BitmapSource? Image, string[]? Files, DateTime At, byte[]? Png = null, bool Secret = false)
     {
         /// <summary>The picture at its full size again (to put it back on the clipboard).</summary>
         public BitmapSource? Full()
@@ -235,10 +235,27 @@ public partial class MainWindow
         }
         if (item == null) return;
 
+        // a key, a token, a password: hidden in the list, forgotten after SecretText.Lifetime, and it does not open the island to show itself
+        if (_settings.ClipProtect && item.Text != null && SecretText.LooksSecret(item.Text))
+        {
+            item = item with { Secret = true };
+            _copiedAt = DateTime.MinValue;
+            Log.Write($"clipboard: a copy that looks like a secret ({SecretText.Kind(item.Text)}, {item.Text!.Length} characters) is hidden in the history");
+        }
+
         if (item.Text != null) _clips.RemoveAll(c => c.Text == item.Text); // copying again moves it up
         _clips.Insert(0, item);
         if (_clips.Count > 30) _clips.RemoveRange(30, _clips.Count - 30);
         if (_mode == Mode.Expanded && TabClip.IsChecked == true && ClipSegHistory.IsChecked == true) RenderClipboard();
+    }
+
+    /// <summary>Takes the secrets that have been in the history too long out of it.</summary>
+    private void ExpireSecretClips()
+    {
+        if (_clips.Count == 0) return;
+        var cut = DateTime.Now - SecretText.Lifetime;
+        if (_clips.RemoveAll(c => c.Secret && c.At < cut) > 0 && _mode == Mode.Expanded && TabClip.IsChecked == true && ClipSegHistory.IsChecked == true)
+            RenderClipboard();
     }
 
     private void RenderClipboard()
@@ -260,13 +277,13 @@ public partial class MainWindow
                 ? new Image { Source = c.Image, MaxHeight = 70, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform }
                 : new TextBlock
                 {
-                    Text = c.Text ?? string.Join(", ", c.Files!.Select(Path.GetFileName)),
+                    Text = c.Secret ? SecretText.Mask(c.Text!) : c.Text ?? string.Join(", ", c.Files!.Select(Path.GetFileName)),
                     TextWrapping = TextWrapping.Wrap, MaxHeight = 38, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 12.5,
                 };
             row.Children.Add(content);
             var time = new TextBlock
             {
-                Text = (c.Files != null ? L.T("файлы · ") : "") + c.At.ToString("HH:mm"),
+                Text = (c.Files != null ? L.T("файлы · ") : "") + (c.Secret ? L.T("секрет · ") : "") + c.At.ToString("HH:mm"),
                 Style = (Style)FindResource("Muted"), FontSize = 10.5, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top,
             };
             Grid.SetColumn(time, 1);

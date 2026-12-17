@@ -228,6 +228,7 @@ public partial class MainWindow
         NetHostsBox.Text = string.Join(Environment.NewLine, _settings.NetHosts);
         NetAlertsSwitch.IsChecked = _settings.NetAlerts;
         UsbAlertsSwitch.IsChecked = _settings.UsbAlerts;
+        ClipProtectSwitch.IsChecked = _settings.ClipProtect;
         HomeAppsChip.IsChecked = _settings.HomeApps;
         HoverSwitch.IsChecked = _settings.ExpandOnHover;
         WhileAwaySwitch.IsChecked = _settings.WhileAwaySummary;
